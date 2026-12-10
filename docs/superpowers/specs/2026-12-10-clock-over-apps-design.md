@@ -32,7 +32,7 @@ for the sleep-timer overlay.
 
 - Text only: `TextClock`, `h:mm` with a smaller AM/PM beside it on the same baseline (10 sp, "2:48 PM", since 4.5.1) or `HH:mm` following the TV's 12/24-hour setting,
   bold Outfit (wght 700, since 4.5.1), 17 sp (20 sp before 4.5.2), white at 85 %, a soft black shadow so it reads over bright video. No background.
-- Top right, 24 dp from the top and 40 dp from the right edge (inside the TV safe area).
+- Top right, 16 dp from the top and 24 dp from the right edge (24 and 40 before 4.5.3).
 - Not focusable, not touchable: the remote keeps driving the app below.
 - Burn-in: every hour the window moves by up to 3 dp in a four-step cycle. Nothing else.
 - `TextClock` updates itself once a minute from the system's time tick. A 10-minute check while shown applies

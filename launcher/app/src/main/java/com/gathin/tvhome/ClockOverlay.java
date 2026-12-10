@@ -25,8 +25,6 @@ import java.io.File;
  */
 final class ClockOverlay {
     private static final String TAG = "TvHome.ClockOverlay";
-    static final int TOP_DP = 24;
-    static final int RIGHT_DP = 40;
     /** While shown: re-attach after a display-mode change, and move a little for burn-in. */
     private static final long CHECK_MS = 10 * 60_000L;
 
@@ -154,8 +152,8 @@ final class ClockOverlay {
 
     private void place() {
         int[] s = OverlayClock.shiftDp(System.currentTimeMillis());
-        lp.x = Math.round((RIGHT_DP + s[0]) * dp);
-        lp.y = Math.round((TOP_DP + s[1]) * dp);
+        lp.x = Math.round((OverlayClock.RIGHT_DP + s[0]) * dp);
+        lp.y = Math.round((OverlayClock.TOP_DP + s[1]) * dp);
         main.removeCallbacks(check);
         main.postDelayed(check, CHECK_MS);
     }

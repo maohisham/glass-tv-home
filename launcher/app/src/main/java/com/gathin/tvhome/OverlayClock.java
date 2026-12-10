@@ -15,6 +15,9 @@ final class OverlayClock {
     /** AM/PM, in a smaller text beside the digits ("2:48 PM"), only in 12-hour mode. */
     static final String AMPM_12H = "a";
     static final String AMPM_24H = "";
+    /** Distance from the top and right edges, in dp, before the burn-in shift (which only moves it inwards). */
+    static final int TOP_DP = 16;
+    static final int RIGHT_DP = 24;
     static final float TIME_SP = 17f;
     static final float AMPM_SP = 10f;
     /** Bold Outfit (a variable font), so the thin strokes still read over bright video. */

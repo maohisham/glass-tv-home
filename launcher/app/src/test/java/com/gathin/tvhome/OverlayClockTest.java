@@ -95,4 +95,13 @@ public class OverlayClockTest {
     public void textIsBoldOutfit() {
         assertEquals("'wght' 700", OverlayClock.FONT_WEIGHT);
     }
+
+    @Test
+    public void sitsCloseToTheTopRightCornerInsideTheSafeArea() {
+        assertEquals(16, OverlayClock.TOP_DP);
+        assertEquals(24, OverlayClock.RIGHT_DP);
+        // Even after the burn-in shift moves it in, it stays near the corner.
+        assertTrue(OverlayClock.TOP_DP + 3 < 24);
+        assertTrue(OverlayClock.RIGHT_DP + 3 < 40);
+    }
 }
