@@ -133,7 +133,7 @@ Glass TV Home is designed around standard TV remotes:
 ### D2. Clock Over Apps
 * **What It Is**: A small clock in the **top-right corner** of the screen while you watch anything (YouTube, Netflix, HDMI, Live TV), so you can see the time without leaving the video. Text only, no box behind it.
 * **When It Hides**: On Glass TV's own home screen (which has its big clock), while the screensaver runs, and when the TV is off.
-* **12 or 24 hours**: It follows the TV's own setting (Settings → System → Date & time).
+* **12 or 24 hours**: It follows the TV's own setting, with a smaller AM/PM in 12-hour mode ("2:48 PM") (Settings → System → Date & time).
 * **Turn It Off**: **Launcher Settings → Widgets → Clock over apps**.
 * **No Clock?** It is drawn by the same accessibility helper as the sleep-timer countdown. If that helper is off (Android switches it off when the app is reinstalled), run the install script again or turn on Glass TV in the TV's Accessibility settings.
 

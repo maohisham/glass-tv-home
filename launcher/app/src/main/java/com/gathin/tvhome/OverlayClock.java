@@ -9,6 +9,16 @@ import org.json.JSONObject;
 final class OverlayClock {
     /** config.json key; on unless it is the JSON value {@code false}. */
     static final String KEY = "overlay_clock";
+    /** The digits; the TV's 12/24-hour setting picks the format. */
+    static final String FORMAT_12H = "h:mm";
+    static final String FORMAT_24H = "HH:mm";
+    /** AM/PM, in a smaller text beside the digits ("2:48 PM"), only in 12-hour mode. */
+    static final String AMPM_12H = "a";
+    static final String AMPM_24H = "";
+    static final float TIME_SP = 20f;
+    static final float AMPM_SP = 11.5f;
+    /** Bold Outfit (a variable font), so the thin strokes still read over bright video. */
+    static final String FONT_WEIGHT = "'wght' 700";
 
     private static final long HOUR_MS = 60 * 60_000L;
     /** Burn-in shift, in dp: one step an hour, round a 3 dp square. */

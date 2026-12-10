@@ -12,6 +12,7 @@ import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.WindowManager;
+import android.widget.LinearLayout;
 import android.widget.TextClock;
 
 import java.io.File;
@@ -38,7 +39,7 @@ final class ClockOverlay {
     private boolean homeInFront;
     private boolean screenOn = true;
     private boolean dreaming;
-    private TextClock view;
+    private LinearLayout view;
     private WindowManager.LayoutParams lp;
 
     private final Runnable check = new Runnable() {
@@ -109,13 +110,13 @@ final class ClockOverlay {
 
     private void show() {
         if (view != null) return;
-        TextClock t = new TextClock(ctx);
-        t.setFormat12Hour("h:mm");
-        t.setFormat24Hour("HH:mm");
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-        t.setTextColor(0xD9FFFFFF);
-        t.setShadowLayer(4 * dp, 0, dp, 0xB3000000);
-        try { t.setTypeface(ctx.getResources().getFont(R.font.outfit)); } catch (RuntimeException ignored) {}
+        // Digits and a smaller AM/PM beside them, on one baseline; the AM/PM text is empty in 24-hour mode.
+        LinearLayout row = new LinearLayout(ctx);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.addView(text(OverlayClock.FORMAT_12H, OverlayClock.FORMAT_24H, OverlayClock.TIME_SP));
+        TextClock ampm = text(OverlayClock.AMPM_12H, OverlayClock.AMPM_24H, OverlayClock.AMPM_SP);
+        ampm.setPadding(Math.round(3 * dp), 0, 0, 0);
+        row.addView(ampm);
         lp = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
@@ -127,11 +128,28 @@ final class ClockOverlay {
         lp.gravity = Gravity.TOP | Gravity.RIGHT;
         place();
         try {
-            wm.addView(t, lp);
-            view = t;
+            wm.addView(row, lp);
+            view = row;
         } catch (RuntimeException e) {
             Log.w(TAG, "could not show: " + e.getMessage());
         }
+    }
+
+    /** Bold Outfit with a soft shadow, so it reads over bright video. */
+    private TextClock text(String format12, String format24, float sp) {
+        TextClock t = new TextClock(ctx);
+        t.setFormat12Hour(format12);
+        t.setFormat24Hour(format24);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        t.setTextColor(0xD9FFFFFF);
+        t.setShadowLayer(4 * dp, 0, dp, 0xB3000000);
+        try {
+            t.setTypeface(ctx.getResources().getFont(R.font.outfit));
+            t.setFontVariationSettings(OverlayClock.FONT_WEIGHT);
+        } catch (RuntimeException e) {
+            t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        }
+        return t;
     }
 
     private void place() {
