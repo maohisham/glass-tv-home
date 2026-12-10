@@ -50,6 +50,9 @@ public class HomeKeyService extends AccessibilityService {
     private TextView overlayView;
     private boolean overlayShown = false;
     private HaPopups popups;
+    private ClockOverlay clock;
+    /** Glass TV's home screen is resumed; set by MainActivity, kept static so it holds before the service connects. */
+    private static volatile boolean homeInFront;
 
     // Self-sustaining overlay tick: runs every 500ms inside the service, independent of
     // MainActivity's lifecycle. Auto-reattaches the window if a display-mode change removes it.
@@ -92,6 +95,9 @@ public class HomeKeyService extends AccessibilityService {
         HaLink.get().router().register("notify", popupCommands);
         HaLink.get().router().register("camera", popupCommands);
         HaLink.get().start(this);
+        // The small clock over other apps (ClockOverlay); hidden while the home screen is in front.
+        clock = new ClockOverlay(this, windowManager);
+        clock.start(homeInFront);
         // If the launcher already started a timer before the service connected (e.g. after reboot),
         // pick it up now so the overlay appears without needing the user to cycle the timer.
         if (SleepTimer.get().isActive()) {
@@ -103,6 +109,7 @@ public class HomeKeyService extends AccessibilityService {
     public void onDestroy() {
         HaLink.get().stop();
         if (popups != null) popups.hideAll();
+        if (clock != null) clock.stop();
         SleepTimer.get().setExpiryHandler(null);
         hideTimerOverlay();
         if (instance == this) instance = null;
@@ -234,6 +241,23 @@ public class HomeKeyService extends AccessibilityService {
 
     /** True when the overlay window is currently attached. */
     public boolean isOverlayShown() { return overlayShown; }
+
+    /** MainActivity.onResume (true) and onPause (false): the clock over apps hides while Home is in front. */
+    static void setHomeInFront(boolean inFront) {
+        homeInFront = inFront;
+        HomeKeyService s = instance;
+        if (s != null && s.clock != null) {
+            s.clock.setHomeInFront(inFront);
+            // Picks up a theme pushed with tools/theme.sh, or the Launcher Settings switch.
+            if (!inFront) s.clock.reloadSetting();
+        }
+    }
+
+    /** The Launcher Settings switch for the clock over apps changed. */
+    static void overlayClockChanged() {
+        HomeKeyService s = instance;
+        if (s != null && s.clock != null) s.clock.reloadSetting();
+    }
 
     /** Returns the running service instance or null if not connected. */
     public static HomeKeyService getInstance() { return instance; }

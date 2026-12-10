@@ -1169,6 +1169,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void onResume() {
         super.onResume();
+        HomeKeyService.setHomeInFront(true);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(packageReceiver, packageFilter, Context.RECEIVER_NOT_EXPORTED);
         } else {
@@ -1281,6 +1282,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     protected void onPause() {
         super.onPause();
         unregisterReceiver(packageReceiver);
+        HomeKeyService.setHomeInFront(false);
         handler.removeCallbacks(minuteTick);
         handler.removeCallbacks(secondTick);
         handler.removeCallbacks(wallTick);
