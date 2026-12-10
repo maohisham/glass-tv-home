@@ -72,8 +72,17 @@ public class OverlayClockTest {
     }
 
     @Test
-    public void twelveHourShowsAmPm() {
-        assertEquals("h:mm a", OverlayClock.FORMAT_12H);
+    public void twelveHourDigitsWithoutTheMarker() {
+        assertEquals("h:mm", OverlayClock.FORMAT_12H);
+    }
+
+    @Test
+    public void amPmIsItsOwnSmallerTextIn12HourModeOnly() {
+        assertEquals("a", OverlayClock.AMPM_12H);
+        assertEquals("", OverlayClock.AMPM_24H);
+        assertEquals(20f, OverlayClock.TIME_SP, 0f);
+        assertTrue(OverlayClock.AMPM_SP >= 0.55f * OverlayClock.TIME_SP);
+        assertTrue(OverlayClock.AMPM_SP <= 0.6f * OverlayClock.TIME_SP);
     }
 
     @Test

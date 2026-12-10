@@ -30,7 +30,7 @@ for the sleep-timer overlay.
 | Screen off, or a screensaver running (`ACTION_DREAMING_STARTED`) | Hidden |
 | `"overlay_clock": false` in config.json, or the switch in Launcher Settings → Widgets is off | Hidden |
 
-- Text only: `TextClock`, `h:mm a` ("2:48 PM", since 4.5.1) or `HH:mm` following the TV's 12/24-hour setting,
+- Text only: `TextClock`, `h:mm` with a smaller AM/PM beside it on the same baseline (11.5 sp, "2:48 PM", since 4.5.1) or `HH:mm` following the TV's 12/24-hour setting,
   bold Outfit (wght 700, since 4.5.1), 20 sp, white at 85 %, a soft black shadow so it reads over bright video. No background.
 - Top right, 24 dp from the top and 40 dp from the right edge (inside the TV safe area).
 - Not focusable, not touchable: the remote keeps driving the app below.
