@@ -294,7 +294,6 @@ final class HaPopups implements HaPopupCommands.Popups {
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(0xB3101418);
         bg.setCornerRadius(px(radiusDp));
-        bg.setStroke(Math.max(1, px(1)), 0x26FFFFFF);
         return bg;
     }
 
