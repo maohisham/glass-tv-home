@@ -8,11 +8,13 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.TextUtils;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -20,8 +22,9 @@ import android.widget.TextView;
 import java.io.IOException;
 
 /**
- * The Home Assistant pop-ups drawn over any app by {@link HomeKeyService}: a notification card (bottom
- * right) and a camera card (top right). They never take focus, so the remote keeps driving the app below;
+ * The Home Assistant pop-ups drawn over any app by {@link HomeKeyService}: a small notification card and a
+ * small picture-in-picture camera card, both in the bottom-right corner (the notification sits just above the
+ * camera when both show). No dimming, nothing full-screen. They never take focus, so the remote keeps driving the app below;
  * Back closes them. Pictures are fetched from the owner's Home Assistant only, on a thread of their own;
  * nothing runs while no card is shown. Main thread only, except where noted.
  */
@@ -30,6 +33,21 @@ final class HaPopups implements HaPopupCommands.Popups {
     private static final int CONNECT_TIMEOUT_MS = 5_000;
     private static final int READ_TIMEOUT_MS = 10_000;
     private static final int MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+
+    // Sizes in dp. Small corner cards that leave the picture of the TV alone.
+    static final int MARGIN_DP = 24;
+    static final int GAP_DP = 10;
+    static final int NOTE_WIDTH_DP = 280;
+    static final int NOTE_THUMB_DP = 56;
+    static final int CAM_WIDTH_DP = 320;
+    static final int CAM_IMAGE_HEIGHT_DP = CAM_WIDTH_DP * 9 / 16;
+    static final int CAM_PAD_DP = 4;
+    static final int CAM_CARD_HEIGHT_DP = CAM_IMAGE_HEIGHT_DP + 2 * CAM_PAD_DP;
+
+    /** Distance of the notification from the bottom: above the camera card when it shows. */
+    static int noteBottomDp(boolean cameraShown) {
+        return cameraShown ? MARGIN_DP + CAM_CARD_HEIGHT_DP + GAP_DP : MARGIN_DP;
+    }
 
     private final Context ctx;
     private final WindowManager wm;
@@ -44,7 +62,8 @@ final class HaPopups implements HaPopupCommands.Popups {
 
     // Camera card
     private static final long MIN_FRAME_GAP_MS = 100L;  // at most about 10 live pictures a second
-    private LinearLayout camView;
+    private FrameLayout camView;
+    private String camTitle = "";
     private ImageView camImage;
     private TextView camStatus;
     private HaCameraFeed camFeed;
@@ -73,26 +92,31 @@ final class HaPopups implements HaPopupCommands.Popups {
     public void showNotification(HaPopupRequest.Notification n, String imageUrl) {
         hideNotification();
         int gen = ++noteGeneration;
-        LinearLayout card = card();
-        int width = (int) (dp * 360);
+        LinearLayout card = card(10, 12);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        int thumb = px(NOTE_THUMB_DP);
         if (imageUrl != null) {
             noteImage = new ImageView(ctx);
             noteImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            noteImage.setBackgroundColor(0x33000000);
             noteImage.setVisibility(View.GONE);
-            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(width - (int) (dp * 32), (width - (int) (dp * 32)) * 9 / 16);
-            ip.bottomMargin = (int) (dp * 10);
+            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(thumb * 16 / 9, thumb);
+            ip.rightMargin = px(10);
             card.addView(noteImage, ip);
         }
-        if (!n.title.isEmpty()) card.addView(label(n.title, 18, true, 0xFFFFFFFF));
-        if (!n.message.isEmpty()) card.addView(label(n.message, 15, false, 0xE6FFFFFF));
-        if (!attach(card, Gravity.BOTTOM | Gravity.END, width)) {
+        LinearLayout text = new LinearLayout(ctx);
+        text.setOrientation(LinearLayout.VERTICAL);
+        if (!n.title.isEmpty()) text.addView(label(n.title, 14, true, 0xFFFFFFFF, 1));
+        if (!n.message.isEmpty()) text.addView(label(n.message, 12, false, 0xD9FFFFFF, 2));
+        card.addView(text, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        if (!attach(card, px(NOTE_WIDTH_DP), WindowManager.LayoutParams.WRAP_CONTENT,
+                px(noteBottomDp(camView != null)))) {
             noteImage = null;
             return;
         }
         noteView = card;
         main.postDelayed(hideNote, n.seconds * 1000L);
-        if (imageUrl != null) loadStill(imageUrl, gen, width);
+        if (imageUrl != null) loadStill(imageUrl, gen, thumb * 16 / 9);
     }
 
     @Override
@@ -133,29 +157,28 @@ final class HaPopups implements HaPopupCommands.Popups {
     public void showCamera(HaPopupRequest.Camera c, String liveUrl, String stillUrl) {
         hideCamera();
         int gen = ++camGeneration;
-        int width = (int) (dp * 480);
-        int imageWidth = width - (int) (dp * 32);
-        LinearLayout card = card();
-        if (!c.title.isEmpty()) {
-            TextView title = label(c.title, 18, true, 0xFFFFFFFF);
-            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            tp.bottomMargin = (int) (dp * 8);
-            card.addView(title, tp);
-        }
+        int imageWidth = px(CAM_WIDTH_DP);
+        FrameLayout card = new FrameLayout(ctx);
+        int pad = px(CAM_PAD_DP);
+        card.setPadding(pad, pad, pad, pad);
+        card.setBackground(glass(10));
         ImageView image = new ImageView(ctx);
         image.setScaleType(ImageView.ScaleType.FIT_CENTER);
         image.setBackgroundColor(0xFF000000);
-        card.addView(image, new LinearLayout.LayoutParams(imageWidth, imageWidth * 9 / 16));
-        TextView status = label("Connecting…", 13, false, 0xB3FFFFFF);
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        sp.topMargin = (int) (dp * 6);
-        card.addView(status, sp);
-        if (!attach(card, Gravity.TOP | Gravity.END, width)) return;
+        card.addView(image, new FrameLayout.LayoutParams(imageWidth, px(CAM_IMAGE_HEIGHT_DP)));
+        // One small line over the bottom of the picture: "Front door · Live".
+        TextView status = label(caption(c.title, "Connecting…"), 11, false, 0xFFFFFFFF, 1);
+        status.setShadowLayer(4f, 0f, 1f, 0xFF000000);
+        status.setPadding(px(8), px(2), px(8), px(4));
+        status.setBackgroundColor(0x66000000);
+        card.addView(status, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+        if (!attach(card, imageWidth + 2 * pad, px(CAM_CARD_HEIGHT_DP), px(MARGIN_DP))) return;
         camView = card;
         camImage = image;
         camStatus = status;
+        camTitle = c.title;
+        moveNote();
         main.postDelayed(hideCam, c.seconds * 1000L);
 
         String token = HaLink.get().token();
@@ -184,6 +207,21 @@ final class HaPopups implements HaPopupCommands.Popups {
         camView = null;
         camImage = null;
         camStatus = null;
+        moveNote();
+    }
+
+    /** Keeps the notification just above the camera card, or in the corner when there is none. */
+    private void moveNote() {
+        if (noteView == null) return;
+        try {
+            WindowManager.LayoutParams lp = (WindowManager.LayoutParams) noteView.getLayoutParams();
+            lp.y = px(noteBottomDp(camView != null));
+            wm.updateViewLayout(noteView, lp);
+        } catch (RuntimeException ignored) { }
+    }
+
+    private static String caption(String title, String state) {
+        return title.isEmpty() ? state : title + " · " + state;
     }
 
     /** Receives the feed's pictures on its thread, decodes them there and shows them on the main thread. */
@@ -216,13 +254,13 @@ final class HaPopups implements HaPopupCommands.Popups {
             main.post(() -> {
                 if (!active() || camImage == null) return;
                 camImage.setImageBitmap(shown);
-                camStatus.setText(live ? "Live" : "Snapshot");
+                camStatus.setText(caption(camTitle, live ? "Live" : "Snapshot"));
             });
         }
 
         @Override public void unavailable() {
             main.post(() -> {
-                if (active() && camStatus != null) camStatus.setText("Camera unavailable");
+                if (active() && camStatus != null) camStatus.setText(caption(camTitle, "Camera unavailable"));
             });
         }
     }
@@ -248,40 +286,48 @@ final class HaPopups implements HaPopupCommands.Popups {
         return s;
     }
 
-    private LinearLayout card() {
-        LinearLayout c = new LinearLayout(ctx);
-        c.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) (dp * 16);
-        c.setPadding(pad, pad, pad, pad);
+    private int px(int dpValue) {
+        return Math.round(dpValue * dp);
+    }
+
+    private GradientDrawable glass(int radiusDp) {
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xCC101418);
-        bg.setCornerRadius(dp * 16);
-        bg.setStroke((int) Math.max(1, dp), 0x33FFFFFF);
-        c.setBackground(bg);
+        bg.setColor(0xB3101418);
+        bg.setCornerRadius(px(radiusDp));
+        bg.setStroke(Math.max(1, px(1)), 0x26FFFFFF);
+        return bg;
+    }
+
+    private LinearLayout card(int vPadDp, int hPadDp) {
+        LinearLayout c = new LinearLayout(ctx);
+        c.setPadding(px(hPadDp), px(vPadDp), px(hPadDp), px(vPadDp));
+        c.setBackground(glass(12));
         return c;
     }
 
-    private TextView label(String text, int sp, boolean bold, int color) {
+    private TextView label(String text, int sp, boolean bold, int color, int maxLines) {
         TextView t = new TextView(ctx);
         t.setText(text);
         t.setTextColor(color);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setMaxLines(sp >= 18 ? 2 : 6);
+        t.setMaxLines(maxLines);
+        t.setEllipsize(TextUtils.TruncateAt.END);
         return t;
     }
 
-    private boolean attach(View v, int gravity, int width) {
+    /** Adds a window in the bottom-right corner, {@code bottom} pixels up from the edge. */
+    private boolean attach(View v, int width, int height, int bottom) {
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                width, WindowManager.LayoutParams.WRAP_CONTENT,
+                width, height,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT);
-        lp.gravity = gravity;
-        lp.x = (int) (dp * 32);
-        lp.y = (int) (dp * 32);
+        lp.gravity = Gravity.BOTTOM | Gravity.END;
+        lp.x = px(MARGIN_DP);
+        lp.y = bottom;
         try {
             wm.addView(v, lp);
             return true;

@@ -14,4 +14,20 @@ public class HaPopupsTest {
         assertEquals(8, HaPopups.sampleSize(3840, 480));
         assertEquals(1, HaPopups.sampleSize(3840, 0));
     }
+
+    @Test
+    public void popUpsStaySmallInTheCorner() {
+        // A corner card, not a panel: about a sixth of a 960 dp wide TV screen.
+        assertTrue(HaPopups.NOTE_WIDTH_DP <= 300);
+        assertTrue(HaPopups.CAM_WIDTH_DP <= 340);
+        assertEquals(HaPopups.CAM_WIDTH_DP * 9 / 16, HaPopups.CAM_IMAGE_HEIGHT_DP);
+        assertTrue(HaPopups.MARGIN_DP <= 32);
+    }
+
+    @Test
+    public void notificationSitsAboveTheCameraWhenBothShow() {
+        assertEquals(HaPopups.MARGIN_DP, HaPopups.noteBottomDp(false));
+        assertEquals(HaPopups.MARGIN_DP + HaPopups.CAM_CARD_HEIGHT_DP + HaPopups.GAP_DP,
+                HaPopups.noteBottomDp(true));
+    }
 }

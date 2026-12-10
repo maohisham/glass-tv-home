@@ -18,9 +18,9 @@ when motion is detected).
 
 | `command` | Data | Effect |
 |---|---|---|
-| `notify.show` | `title`, `message`, `image` (path on HA), `seconds` (3–120, default 10) | Card bottom-right; needs at least one of title, message, image. A new card replaces the old one. |
+| `notify.show` | `title`, `message`, `image` (path on HA), `seconds` (3–120, default 10) | Small card bottom-right (280 dp, thumbnail left, 2 message lines); needs at least one of title, message, image. A new card replaces the old one. |
 | `notify.hide` | — | Removes the card. |
-| `camera.show` | `entity` (`camera.*`, required), `title`, `seconds` (5–300, default 30) | Card top-right with the live picture. |
+| `camera.show` | `entity` (`camera.*`, required), `title`, `seconds` (5–300, default 30) | Picture-in-picture bottom-right, 320 × 180 dp; the notification moves just above it. |
 | `camera.hide` | — | Closes it and stops the stream. |
 
 Back on the remote closes any shown pop-up; with none shown it goes to the app as before.
@@ -59,3 +59,8 @@ thread and socket.
 
 No new service, permission, library or manifest change. Network use only to the owner's HA, only while a
 card is shown (plus the existing link).
+
+## Revision after the first try on the Shield
+
+The owner found the first cards (360 dp notification with a full-width picture, 480 dp camera top-right) too big and
+intrusive. Both are now small bottom-right corner cards with no dimming; sizes are constants in `HaPopups`.

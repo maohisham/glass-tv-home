@@ -94,7 +94,7 @@ tv_timer_off:
 
 ## Notifications on the TV
 
-Fire `glasstv_command` with `command: notify.show` to show a card in the bottom-right corner, over any app:
+Fire `glasstv_command` with `command: notify.show` to show a small card in the bottom-right corner, over any app. It does not dim or cover the picture: about 280 dp wide, a bold title line, up to two lines of message, and the image as a small thumbnail on the left.
 
 | Field | | |
 | --- | --- | --- |
@@ -125,15 +125,15 @@ tv_washing_done:
 
 ## Camera pop-up
 
-`command: camera.show` opens a card in the top-right corner with the live picture of a camera in Home
+`command: camera.show` opens a small picture-in-picture (320 × 180 dp, about a third of the screen's width) in the bottom-right corner with the live picture of a camera in Home
 Assistant, over any app. The launcher reads HA's own camera stream itself, so no other app is needed on the TV.
 If the camera has no live stream, or it breaks, the card shows the camera's still picture instead, refreshed
-every couple of seconds (it says **Snapshot** under the picture rather than **Live**).
+every couple of seconds (it says **Snapshot** rather than **Live**). When a notification and the camera show together, the notification sits just above the camera.
 
 | Field | | |
 | --- | --- | --- |
 | `entity` | required | The camera, for example `camera.front_door`. |
-| `title` | optional | Shown above the picture. |
+| `title` | optional | Shown in a thin line over the bottom of the picture, with Live or Snapshot. |
 | `seconds` | optional | How long it stays: 5 to 300, 30 by default. |
 
 `camera.hide` closes it, and so does **Back** on the remote. While no card is shown the launcher fetches
