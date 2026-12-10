@@ -15,8 +15,8 @@ final class OverlayClock {
     /** AM/PM, in a smaller text beside the digits ("2:48 PM"), only in 12-hour mode. */
     static final String AMPM_12H = "a";
     static final String AMPM_24H = "";
-    static final float TIME_SP = 20f;
-    static final float AMPM_SP = 11.5f;
+    static final float TIME_SP = 17f;
+    static final float AMPM_SP = 10f;
     /** Bold Outfit (a variable font), so the thin strokes still read over bright video. */
     static final String FONT_WEIGHT = "'wght' 700";
 

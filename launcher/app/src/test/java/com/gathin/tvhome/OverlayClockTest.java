@@ -80,7 +80,8 @@ public class OverlayClockTest {
     public void amPmIsItsOwnSmallerTextIn12HourModeOnly() {
         assertEquals("a", OverlayClock.AMPM_12H);
         assertEquals("", OverlayClock.AMPM_24H);
-        assertEquals(20f, OverlayClock.TIME_SP, 0f);
+        assertEquals(17f, OverlayClock.TIME_SP, 0f);
+        assertEquals(10f, OverlayClock.AMPM_SP, 0f);
         assertTrue(OverlayClock.AMPM_SP >= 0.55f * OverlayClock.TIME_SP);
         assertTrue(OverlayClock.AMPM_SP <= 0.6f * OverlayClock.TIME_SP);
     }
