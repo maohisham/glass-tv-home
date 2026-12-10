@@ -930,6 +930,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     /** Shows the next picture from the wallpapers folder; the position survives restarts. */
     private void showNextWallpaper(boolean fade) {
+        // A timer or a download can still land here after Home closed and shut its decoder down.
+        if (isDestroyed() || wallpapers.isEmpty()) return;
         android.content.SharedPreferences prefs = getSharedPreferences("wallpaper", MODE_PRIVATE);
         int next = (prefs.getInt("index", -1) + 1) % wallpapers.size();
         prefs.edit().putInt("index", next).apply();
@@ -940,7 +942,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // or it would name the next place over the last one's picture while that one decodes.
         if (placeName == null) setPlace(file);
         final boolean firstPicture = wallBitmap == null;
-        wallDecoder.execute(() -> {
+        Background.run(wallDecoder, () -> {
             android.graphics.Bitmap bmp = decodeWallpaper(file);
             // After the first picture, the blur is made here, before the picture is shown, so the glass
             // changes with the wallpaper rather than after it. The first picture of a fresh start does
@@ -956,10 +958,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         });
     }
 
+    /** Between onResume and onPause: the only time the wallpaper timer may run. */
+    private boolean homeResumed;
+
     /** Switches to the next picture every wallpaper interval while Home is in front. */
     private final Runnable wallTick = new Runnable() {
         @Override
         public void run() {
+            // Posted late (a download finishing as Home closes) it must not keep itself alive.
+            if (!homeResumed || isDestroyed()) return;
             if (wallpapers.size() >= 2) showNextWallpaper(true);
             handler.postDelayed(this, wallpaperIntervalMs);
         }
@@ -1098,7 +1105,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         refreshPlacesIfDue();
         refreshOnlineWallpapersIfDue();
         handler.removeCallbacks(wallTick);
-        if (wallpapers.size() < 2 || wallpaperIntervalMs <= 0) return;
+        if (!homeResumed || wallpapers.size() < 2 || wallpaperIntervalMs <= 0) return;
         long waited = android.os.SystemClock.elapsedRealtime() - wallShownAt;
         // A picture that fell due while you were in an app waits a few seconds: decoding, blurring
         // and fading it the moment you come back competed with Home for the TV's slow CPU.
@@ -1189,6 +1196,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         updateMemoryWidget();
         syncWidgetVisibility();
         updateInputsButton();
+        homeResumed = true;
         syncAerialWallpaper();
         startWallpaperRotation();
         handler.postDelayed(minuteTick, MINUTE_MS);
@@ -1283,6 +1291,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         super.onPause();
         unregisterReceiver(packageReceiver);
         HomeKeyService.setHomeInFront(false);
+        homeResumed = false;
         handler.removeCallbacks(minuteTick);
         handler.removeCallbacks(secondTick);
         handler.removeCallbacks(wallTick);
@@ -1316,6 +1325,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         handler.removeCallbacks(aerialBackdropTick);
         if (aerialPlayer != null) { aerialPlayer.stop(); aerialPlayer = null; }
         SoundEffects.release();
+        // Stop the wallpaper timer before its decoder goes, or it fires into a shut-down executor.
+        homeResumed = false;
+        handler.removeCallbacks(wallTick);
         wallDecoder.shutdownNow();
         ConnectivityManager cm = getSystemService(ConnectivityManager.class);
         TvInputManager tim = (TvInputManager) getSystemService(TV_INPUT_SERVICE);
@@ -2402,7 +2414,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     // /proc/stat is blocked on Android 10+ (SELinux); try alternatives in order.
     private void refreshCpuAsync() {
-        wallDecoder.execute(() -> {
+        Background.run(wallDecoder, () -> {
             float ratio = readCpuFromLoadAvg();
             if (ratio < 0) ratio = readCpuFromFreq();
             if (ratio < 0) ratio = readCpuFromTop();
