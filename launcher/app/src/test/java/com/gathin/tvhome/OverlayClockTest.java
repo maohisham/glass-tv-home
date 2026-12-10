@@ -70,4 +70,19 @@ public class OverlayClockTest {
         int[] s = OverlayClock.shiftDp(-1);
         assertTrue(s[0] >= 0 && s[0] <= 3 && s[1] >= 0 && s[1] <= 3);
     }
+
+    @Test
+    public void twelveHourShowsAmPm() {
+        assertEquals("h:mm a", OverlayClock.FORMAT_12H);
+    }
+
+    @Test
+    public void twentyFourHourHasNoMarker() {
+        assertEquals("HH:mm", OverlayClock.FORMAT_24H);
+    }
+
+    @Test
+    public void textIsBoldOutfit() {
+        assertEquals("'wght' 700", OverlayClock.FONT_WEIGHT);
+    }
 }

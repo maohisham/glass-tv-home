@@ -110,12 +110,17 @@ final class ClockOverlay {
     private void show() {
         if (view != null) return;
         TextClock t = new TextClock(ctx);
-        t.setFormat12Hour("h:mm");
-        t.setFormat24Hour("HH:mm");
+        t.setFormat12Hour(OverlayClock.FORMAT_12H);
+        t.setFormat24Hour(OverlayClock.FORMAT_24H);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
         t.setTextColor(0xD9FFFFFF);
         t.setShadowLayer(4 * dp, 0, dp, 0xB3000000);
-        try { t.setTypeface(ctx.getResources().getFont(R.font.outfit)); } catch (RuntimeException ignored) {}
+        try {
+            t.setTypeface(ctx.getResources().getFont(R.font.outfit));
+            t.setFontVariationSettings(OverlayClock.FONT_WEIGHT);
+        } catch (RuntimeException e) {
+            t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        }
         lp = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
