@@ -42,6 +42,15 @@ final class HaPopups implements HaPopupCommands.Popups {
     private int noteGeneration;
     private final Runnable hideNote = this::hideNotification;
 
+    // Camera card
+    private static final long MIN_FRAME_GAP_MS = 100L;  // at most about 10 live pictures a second
+    private LinearLayout camView;
+    private ImageView camImage;
+    private TextView camStatus;
+    private HaCameraFeed camFeed;
+    private volatile int camGeneration;
+    private final Runnable hideCam = this::hideCamera;
+
     HaPopups(Context ctx, WindowManager wm) {
         this.ctx = ctx;
         this.wm = wm;
@@ -50,11 +59,12 @@ final class HaPopups implements HaPopupCommands.Popups {
 
     /** True while a card is on screen (Back then closes them). */
     boolean anyShown() {
-        return noteView != null;
+        return noteView != null || camView != null;
     }
 
     void hideAll() {
         hideNotification();
+        hideCamera();
     }
 
     // ---- notification card ----
@@ -115,6 +125,106 @@ final class HaPopups implements HaPopupCommands.Popups {
         }, "HaPopupImage");
         t.setDaemon(true);
         t.start();
+    }
+
+    // ---- camera card ----
+
+    @Override
+    public void showCamera(HaPopupRequest.Camera c, String liveUrl, String stillUrl) {
+        hideCamera();
+        int gen = ++camGeneration;
+        int width = (int) (dp * 480);
+        int imageWidth = width - (int) (dp * 32);
+        LinearLayout card = card();
+        if (!c.title.isEmpty()) {
+            TextView title = label(c.title, 18, true, 0xFFFFFFFF);
+            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            tp.bottomMargin = (int) (dp * 8);
+            card.addView(title, tp);
+        }
+        ImageView image = new ImageView(ctx);
+        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        image.setBackgroundColor(0xFF000000);
+        card.addView(image, new LinearLayout.LayoutParams(imageWidth, imageWidth * 9 / 16));
+        TextView status = label("Connecting…", 13, false, 0xB3FFFFFF);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        sp.topMargin = (int) (dp * 6);
+        card.addView(status, sp);
+        if (!attach(card, Gravity.TOP | Gravity.END, width)) return;
+        camView = card;
+        camImage = image;
+        camStatus = status;
+        main.postDelayed(hideCam, c.seconds * 1000L);
+
+        String token = HaLink.get().token();
+        HaCameraFeed feed = new HaCameraFeed(liveUrl, stillUrl,
+                url -> HaHttp.get(url, token, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS, null),
+                new CameraSink(gen, imageWidth), Thread::sleep);
+        camFeed = feed;
+        Thread t = new Thread(feed, "HaCameraFeed");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    @Override
+    public void hideCamera() {
+        main.removeCallbacks(hideCam);
+        camGeneration++;
+        HaCameraFeed feed = camFeed;
+        camFeed = null;
+        if (feed != null) {
+            // Closing a TLS socket may write, which Android forbids on the main thread.
+            Thread t = new Thread(feed::stop, "HaCameraStop");
+            t.setDaemon(true);
+            t.start();
+        }
+        detach(camView);
+        camView = null;
+        camImage = null;
+        camStatus = null;
+    }
+
+    /** Receives the feed's pictures on its thread, decodes them there and shows them on the main thread. */
+    private final class CameraSink implements HaCameraFeed.Sink {
+        private final int gen;
+        private final int width;
+        private long lastDecode;
+
+        CameraSink(int gen, int width) {
+            this.gen = gen;
+            this.width = width;
+        }
+
+        @Override public boolean active() {
+            return gen == camGeneration;
+        }
+
+        @Override public void frame(byte[] jpeg, boolean live) {
+            long now = System.currentTimeMillis();
+            if (live && now - lastDecode < MIN_FRAME_GAP_MS) return;
+            lastDecode = now;
+            Bitmap b;
+            try {
+                b = decode(jpeg, width);
+            } catch (RuntimeException e) {
+                b = null;
+            }
+            if (b == null) return;
+            Bitmap shown = b;
+            main.post(() -> {
+                if (!active() || camImage == null) return;
+                camImage.setImageBitmap(shown);
+                camStatus.setText(live ? "Live" : "Snapshot");
+            });
+        }
+
+        @Override public void unavailable() {
+            main.post(() -> {
+                if (active() && camStatus != null) camStatus.setText("Camera unavailable");
+            });
+        }
     }
 
     // ---- shared ----

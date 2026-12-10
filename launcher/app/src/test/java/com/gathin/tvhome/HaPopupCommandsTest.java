@@ -17,6 +17,8 @@ public class HaPopupCommandsTest {
     private HaPopupRequest.Notification shown;
     private String shownImageUrl;
     private String base = BASE;
+    private HaPopupRequest.Camera camera;
+    private String cameraLive, cameraStill;
     private HaPopupCommands commands;
 
     @Before
@@ -28,6 +30,13 @@ public class HaPopupCommandsTest {
                 shownImageUrl = imageUrl;
             }
             @Override public void hideNotification() { calls.add("hideNotification"); }
+            @Override public void showCamera(HaPopupRequest.Camera c, String liveUrl, String stillUrl) {
+                calls.add("showCamera");
+                camera = c;
+                cameraLive = liveUrl;
+                cameraStill = stillUrl;
+            }
+            @Override public void hideCamera() { calls.add("hideCamera"); }
         };
         commands = new HaPopupCommands(() -> base, fake, warnings::add);
     }
@@ -89,5 +98,40 @@ public class HaPopupCommandsTest {
         commands.handle(cmd("notify.explode", null));
         assertTrue(calls.isEmpty());
         assertEquals(1, warnings.size());
+    }
+
+    @Test
+    public void cameraShowOpensTheCardWithHomeAssistantUrls() throws Exception {
+        commands.handle(cmd("camera.show", new JSONObject().put("entity", "camera.front_door")
+                .put("title", "Front door").put("seconds", 20)));
+        assertEquals(List.of("showCamera"), calls);
+        assertEquals("camera.front_door", camera.entity);
+        assertEquals("Front door", camera.title);
+        assertEquals(20, camera.seconds);
+        assertEquals(BASE + "/api/camera_proxy_stream/camera.front_door", cameraLive);
+        assertEquals(BASE + "/api/camera_proxy/camera.front_door", cameraStill);
+    }
+
+    @Test
+    public void cameraShowWithABadEntityIsIgnored() throws Exception {
+        commands.handle(cmd("camera.show", new JSONObject().put("entity", "camera.x/../../evil")));
+        commands.handle(cmd("camera.show", new JSONObject()));
+        assertTrue(calls.isEmpty());
+        assertEquals(2, warnings.size());
+        for (String w : warnings) assertFalse(w.contains("evil"));
+    }
+
+    @Test
+    public void cameraShowWithoutAnAddressIsIgnored() throws Exception {
+        base = null;
+        commands.handle(cmd("camera.show", new JSONObject().put("entity", "camera.front")));
+        assertTrue(calls.isEmpty());
+        assertEquals(1, warnings.size());
+    }
+
+    @Test
+    public void cameraHideHidesTheCard() {
+        commands.handle(cmd("camera.hide", null));
+        assertEquals(List.of("hideCamera"), calls);
     }
 }
