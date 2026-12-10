@@ -130,6 +130,10 @@ public class LauncherSettingsActivity extends Activity {
                 "Show media controls when music or video is playing in the background",
                 cfg.widgetNowPlaying,
                 v -> Config.save(cfgDir, "widget_now_playing", v));
+        addToggle(content, "Clock over apps",
+                "Small clock in the top-right corner while watching anything",
+                OverlayClock.enabled(Config.read(new File(cfgDir, Config.FILE_NAME))),
+                v -> { Config.save(cfgDir, OverlayClock.KEY, v); HomeKeyService.overlayClockChanged(); });
 
         // ── Sound ──────────────────────────────────────────────────────────
         addSection(content, "Sound");
