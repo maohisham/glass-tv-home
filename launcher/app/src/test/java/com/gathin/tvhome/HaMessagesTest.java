@@ -114,4 +114,24 @@ public class HaMessagesTest {
         HaMessages.Incoming in = HaMessages.parse(commandEvent("{\"command\":\"timer.start\",\"minutes\":30.0}"));
         assertEquals(30, in.command.minutes);
     }
+
+    @Test
+    public void commandKeepsTheWholeEventData() {
+        HaMessages.Incoming in = HaMessages.parse(commandEvent(
+                "{\"command\":\"notify.show\",\"title\":\"Door\",\"message\":\"Someone is at the door\","
+                        + "\"seconds\":20,\"image\":\"/api/camera_proxy/camera.front\"}"));
+        assertEquals(HaMessages.Incoming.Type.COMMAND, in.type);
+        assertNotNull(in.command.data);
+        assertEquals("Door", in.command.data.optString("title"));
+        assertEquals("Someone is at the door", in.command.data.optString("message"));
+        assertEquals(20, in.command.data.optInt("seconds"));
+        assertEquals("/api/camera_proxy/camera.front", in.command.data.optString("image"));
+    }
+
+    @Test
+    public void commandBuiltWithoutDataHasEmptyData() {
+        HaMessages.Command c = new HaMessages.Command("timer.cancel", -1, "");
+        assertNotNull(c.data);
+        assertEquals(0, c.data.length());
+    }
 }

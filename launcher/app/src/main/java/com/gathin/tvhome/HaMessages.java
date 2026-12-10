@@ -10,16 +10,26 @@ final class HaMessages {
 
     private HaMessages() {}
 
-    /** One command from Home Assistant. {@code minutes} is -1 when absent or not a positive whole number. */
+    /**
+     * One command from Home Assistant. {@code minutes} is -1 when absent or not a positive whole number.
+     * {@code data} is the event's whole data object, never null, for handlers that need more fields (the
+     * notification and camera pop-ups); each handler validates what it reads from it.
+     */
     static final class Command {
         final String name;
         final int minutes;
         final String device;
+        final JSONObject data;
 
         Command(String name, int minutes, String device) {
+            this(name, minutes, device, null);
+        }
+
+        Command(String name, int minutes, String device, JSONObject data) {
             this.name = name;
             this.minutes = minutes;
             this.device = device;
+            this.data = data == null ? new JSONObject() : data;
         }
     }
 
@@ -116,6 +126,6 @@ final class HaMessages {
         }
         Object dev = data.opt("device");
         String device = dev instanceof String ? (String) dev : "";
-        return new Incoming(Incoming.Type.COMMAND, new Command((String) name, minutes, device), -1, false);
+        return new Incoming(Incoming.Type.COMMAND, new Command((String) name, minutes, device, data), -1, false);
     }
 }
