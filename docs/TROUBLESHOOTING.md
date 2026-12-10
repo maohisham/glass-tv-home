@@ -145,6 +145,17 @@ builds log `OP_AUTO_START` denials). Look at `logcat` for the binding failure be
 and do not rewrite the enabled-services list or grant app-ops as a blanket fix. When reporting, give the
 model, build, current user and the relevant redacted lines, not the raw dump.
 
+## The clock over apps does not show
+
+The small top-right clock (`ClockOverlay`) is drawn by `HomeKeyService`, like the sleep-timer countdown.
+
+- It is meant to be hidden on Glass TV's own home screen, under a screensaver and with the screen off. Open
+  any app to check.
+- Launcher Settings → Widgets → **Clock over apps** is on, and config.json has no `"overlay_clock": false`.
+- `HomeKeyService` is enabled and bound (previous section). Android drops it from the enabled list on every
+  reinstall, including `adb install -r`; `launcher/build-and-install.sh` turns it back on.
+- `logcat -d -s TvHome.ClockOverlay` shows `could not show` if the window was refused.
+
 ## Home Assistant link does not connect
 
 The link is described in [home-assistant.md](home-assistant.md). Read the **Status** line under Launcher Settings → Home Assistant first.
