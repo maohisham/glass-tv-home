@@ -1,11 +1,12 @@
 # Home Assistant link
 
 Glass TV can keep one connection open to your own Home Assistant (HA). Through it, HA can start, change and
-cancel the **sleep timer** and see what the timer is doing. It is built to carry more later (a door-camera
-pop-up is planned), so you set it up once.
+cancel the **sleep timer** and see what the timer is doing, show a **notification card** on the TV, and pop up
+a **live camera** (for example the front door when someone rings). You set it up once.
 
 It is **off by default**. With it off or not set up, the launcher makes no connection to anything but the
-weekly places pictures. When it is on, the only place it talks to is the HA address you typed in.
+weekly places pictures. When it is on, the only place it talks to is the HA address you typed in: the
+notification pictures and the camera also come from that address, and nothing else.
 
 ## What you need
 
@@ -90,6 +91,74 @@ tv_timer_off:
       event_data:
         command: timer.cancel
 ```
+
+## Notifications on the TV
+
+Fire `glasstv_command` with `command: notify.show` to show a small card in the bottom-right corner, over any app. It does not dim or cover the picture: about 280 dp wide, a bold title line, up to two lines of message, and the image as a small thumbnail on the left.
+
+| Field | | |
+| --- | --- | --- |
+| `title` | optional | Up to 80 characters, in bold. |
+| `message` | optional | Up to 400 characters. |
+| `image` | optional | A picture **on your Home Assistant**, given as a path that starts with `/`: `/local/door.jpg` (a file in HA's `www` folder) or `/api/camera_proxy/camera.front_door` (a camera's current picture). |
+| `seconds` | optional | How long it stays: 3 to 120, 10 by default. |
+
+It needs at least a title, a message or an image. A new card replaces the one on screen; `notify.hide` removes
+it, and so does **Back** on the remote.
+
+The picture is fetched with your access token, so the launcher only accepts a path on your own Home Assistant:
+a full address (`https://…`), a path starting with `//`, or one with `..` in it is refused, and the card is
+shown without the picture (`logcat -s TvHome.HomeKey` says why).
+
+```yaml
+tv_washing_done:
+  alias: Tell the TV the washing is done
+  sequence:
+    - event: glasstv_command
+      event_data:
+        command: notify.show
+        title: Washing machine
+        message: The washing is done.
+        image: /local/washing.jpg
+        seconds: 15
+```
+
+## Camera pop-up
+
+`command: camera.show` opens a small picture-in-picture (320 × 180 dp, about a third of the screen's width) in the bottom-right corner with the live picture of a camera in Home
+Assistant, over any app. The launcher reads HA's own camera stream itself, so no other app is needed on the TV.
+If the camera has no live stream, or it breaks, the card shows the camera's still picture instead, refreshed
+every couple of seconds (it says **Snapshot** rather than **Live**). When a notification and the camera show together, the notification sits just above the camera.
+
+| Field | | |
+| --- | --- | --- |
+| `entity` | required | The camera, for example `camera.front_door`. |
+| `title` | optional | Shown in a thin line over the bottom of the picture, with Live or Snapshot. |
+| `seconds` | optional | How long it stays: 5 to 300, 30 by default. |
+
+`camera.hide` closes it, and so does **Back** on the remote. While no card is shown the launcher fetches
+nothing; the stream stops the moment the card closes.
+
+The door-bell automation (**Settings → Automations & scenes → Create automation → Edit in YAML**). Change the
+two entity names to yours:
+
+```yaml
+alias: Show the front door on the TV
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.front_door_motion
+    to: "on"
+actions:
+  - event: glasstv_command
+    event_data:
+      command: camera.show
+      entity: camera.front_door
+      title: Front door
+      seconds: 30
+mode: single
+```
+
+`notify.*` and `camera.*` take `device` like the timer commands, to show on one TV only.
 
 ## State: the TV to Home Assistant
 

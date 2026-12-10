@@ -49,6 +49,7 @@ public class HomeKeyService extends AccessibilityService {
     private ViewGroup overlayContainer;
     private TextView overlayView;
     private boolean overlayShown = false;
+    private HaPopups popups;
 
     // Self-sustaining overlay tick: runs every 500ms inside the service, independent of
     // MainActivity's lifecycle. Auto-reattaches the window if a display-mode change removes it.
@@ -85,6 +86,11 @@ public class HomeKeyService extends AccessibilityService {
         // This service is always running, so it owns what must outlive the launcher activity: putting the TV
         // to sleep when a timer ends, and the optional link to Home Assistant (does nothing until set up).
         SleepTimer.get().setExpiryHandler(HomeKeyService::triggerSleep);
+        // Notification and camera pop-ups from Home Assistant, drawn over any app like the timer.
+        popups = new HaPopups(this, windowManager);
+        HaPopupCommands popupCommands = new HaPopupCommands(HaLink.get()::baseUrl, popups, w -> Log.w(TAG, w));
+        HaLink.get().router().register("notify", popupCommands);
+        HaLink.get().router().register("camera", popupCommands);
         HaLink.get().start(this);
         // If the launcher already started a timer before the service connected (e.g. after reboot),
         // pick it up now so the overlay appears without needing the user to cycle the timer.
@@ -96,6 +102,7 @@ public class HomeKeyService extends AccessibilityService {
     @Override
     public void onDestroy() {
         HaLink.get().stop();
+        if (popups != null) popups.hideAll();
         SleepTimer.get().setExpiryHandler(null);
         hideTimerOverlay();
         if (instance == this) instance = null;
@@ -427,6 +434,11 @@ public class HomeKeyService extends AccessibilityService {
         }
 
         int keyCode = event.getKeyCode();
+        // Back closes a Home Assistant pop-up first; with none shown it goes to the app as usual.
+        if (keyCode == KeyEvent.KEYCODE_BACK && popups != null && popups.anyShown()) {
+            if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) popups.hideAll();
+            return true;
+        }
         if (keyCode == KeyEvent.KEYCODE_APP_SWITCH) {
             if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
                 performGlobalAction(GLOBAL_ACTION_RECENTS);
