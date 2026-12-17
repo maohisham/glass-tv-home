@@ -207,18 +207,7 @@ public class LauncherSettingsActivity extends Activity {
         addTextSetting(parent, "Device name", "Used when Home Assistant addresses one TV",
                 HaSettings.device(this), false,
                 v -> { Config.save(cfgDir, "ha_device", v); haChanged(); return true; });
-        addTextSetting(parent, "Speakers to show",
-                "media_player ids, comma separated. Their music shows on the Now Playing card, also when they play in a group",
-                HaSettings.speakers(this), false,
-                v -> {
-                    if (!v.trim().isEmpty() && HaSpeaker.entities(v).isEmpty()) {
-                        Toast.makeText(this, "Use ids like media_player.living_room_speaker", Toast.LENGTH_LONG).show();
-                        return false;
-                    }
-                    Config.save(cfgDir, "ha_speakers", String.join(",", HaSpeaker.entities(v)));
-                    haChanged();
-                    return true;
-                });
+        addSpeakerPicker(parent);
         addTextSetting(parent, "Access token", "Long-lived access token from your Home Assistant profile",
                 HaSettings.token(this), true,
                 v -> {
@@ -233,6 +222,95 @@ public class LauncherSettingsActivity extends Activity {
         haStatusRow = makeRow(parent, "Status", haStatusText());
         haStatusRow.setFocusable(false);
         haStatusRow.setClickable(false);
+    }
+
+    /** "Speakers to show": a checkbox for each media player Home Assistant knows; typing ids when it can't list them. */
+    private void addSpeakerPicker(LinearLayout parent) {
+        String saved = HaSettings.speakers(this);
+        LinearLayout row = makeRow(parent, "Speakers to show", speakerSubtitle(
+                HaSpeaker.summary(java.util.Collections.emptyList(), HaSpeaker.entities(saved))));
+        row.setOnClickListener(v -> {
+            List<String> current = HaSpeaker.entities(HaSettings.speakers(this));
+            boolean[] answered = {false};
+            Runnable giveUp = () -> {
+                if (answered[0]) return;
+                answered[0] = true;
+                Toast.makeText(this, "Home Assistant did not send its speakers; type the ids instead",
+                        Toast.LENGTH_LONG).show();
+                typeSpeakerIds(row);
+            };
+            boolean asked = HaLink.get().listSpeakers(listed -> {
+                if (answered[0] || isFinishing()) return;
+                answered[0] = true;
+                row.removeCallbacks(giveUp);
+                if (listed.isEmpty()) {
+                    Toast.makeText(this, "Home Assistant has no speakers to show", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                showSpeakerChoices(row, HaSpeaker.pickerItems(listed, current), current);
+            });
+            if (!asked) {
+                Toast.makeText(this, "Connect to Home Assistant first to pick from a list", Toast.LENGTH_LONG).show();
+                typeSpeakerIds(row);
+                return;
+            }
+            Toast.makeText(this, "Loading speakers…", Toast.LENGTH_SHORT).show();
+            row.postDelayed(giveUp, 8000);
+        });
+    }
+
+    private void showSpeakerChoices(LinearLayout row, List<HaSpeaker.Choice> items, List<String> current) {
+        String[] labels = new String[items.size()];
+        for (int i = 0; i < labels.length; i++) labels[i] = items.get(i).label();
+        boolean[] ticked = HaSpeaker.ticked(items, current);
+        new AlertDialog.Builder(this)
+                .setTitle("Speakers to show")
+                .setMultiChoiceItems(labels, ticked, (d, which, isChecked) -> ticked[which] = isChecked)
+                .setPositiveButton("Save", (d, w) -> {
+                    String ids = HaSpeaker.chosen(items, ticked);
+                    if (!ids.isEmpty() && ids.split(",").length > HaSpeaker.MAX_ENTITIES) {
+                        Toast.makeText(this, "Only the first " + HaSpeaker.MAX_ENTITIES + " are kept",
+                                Toast.LENGTH_LONG).show();
+                    }
+                    List<String> kept = HaSpeaker.entities(ids);
+                    Config.save(cfgDir, "ha_speakers", String.join(",", kept));
+                    updateSubtitle(row, speakerSubtitle(HaSpeaker.summary(items, kept)));
+                    haChanged();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    /** The old way, for when Home Assistant can't list its speakers: type media_player ids. */
+    private void typeSpeakerIds(LinearLayout row) {
+        EditText et = new EditText(this);
+        et.setHint("media_player.living_room_speaker");
+        et.setTextColor(0xFFEEEEF5);
+        et.setHintTextColor(0xFF808090);
+        et.setSingleLine(true);
+        et.setPadding(48, 24, 48, 24);
+        et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        et.setText(HaSettings.speakers(this));
+        new AlertDialog.Builder(this)
+                .setTitle("Speakers to show")
+                .setView(et)
+                .setPositiveButton("Save", (d, w) -> {
+                    String v = et.getText().toString().trim();
+                    if (!v.isEmpty() && HaSpeaker.entities(v).isEmpty()) {
+                        Toast.makeText(this, "Use ids like media_player.living_room_speaker", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    List<String> kept = HaSpeaker.entities(v);
+                    Config.save(cfgDir, "ha_speakers", String.join(",", kept));
+                    updateSubtitle(row, speakerSubtitle(String.join(", ", kept)));
+                    haChanged();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private static String speakerSubtitle(String summary) {
+        return summary.isEmpty() ? "None: pick the speakers whose music shows on the Now Playing card" : summary;
     }
 
     private void haChanged() {

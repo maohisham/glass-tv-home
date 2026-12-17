@@ -51,6 +51,9 @@ final class HaLink {
     private boolean homeInFront;
     private int speakerSub = -1;
     private String speakerTemplate;
+    // One-off list of media players for the settings screen's speaker picker.
+    private int listSub = -1;
+    private java.util.function.Consumer<java.util.List<HaSpeaker.Choice>> listCallback;
 
     private final Runnable reconnect = this::connect;
     private final Runnable pingTick = this::pingTick;
@@ -84,6 +87,19 @@ final class HaLink {
         if (!authed || client == null || s == null) return;
         String msg = HaSpeaker.serviceCall(nextId++, service, s.entity);
         if (msg != null) client.send(msg);
+    }
+
+    /**
+     * Asks Home Assistant once for every media player, for the speaker picker. The answer comes on the main
+     * thread. False (and no answer) when the link is not connected.
+     */
+    boolean listSpeakers(java.util.function.Consumer<java.util.List<HaSpeaker.Choice>> callback) {
+        if (!authed || client == null || callback == null) return false;
+        if (listSub >= 0) client.send(HaMessages.unsubscribe(nextId++, listSub));
+        listSub = nextId++;
+        listCallback = callback;
+        client.send(HaMessages.renderTemplate(listSub, HaSpeaker.listTemplate()));
+        return true;
     }
 
     /** Subscribes or unsubscribes so that a subscription exists exactly while it is wanted. */
@@ -155,6 +171,8 @@ final class HaLink {
         client = null;
         authed = false;
         speakerSub = -1;
+        listSub = -1;
+        listCallback = null;
         setSpeaker(null);
         awaitingPong = false;
         if (c != null) c.close();
@@ -226,6 +244,14 @@ final class HaLink {
                 break;
             case TEMPLATE:
                 if (in.id == speakerSub) setSpeaker(HaSpeaker.State.from(in.result));
+                if (in.id == listSub && listSub >= 0) {
+                    // One answer is all the picker needs: stop the subscription at once.
+                    client.send(HaMessages.unsubscribe(nextId++, listSub));
+                    listSub = -1;
+                    java.util.function.Consumer<java.util.List<HaSpeaker.Choice>> cb = listCallback;
+                    listCallback = null;
+                    if (cb != null) cb.accept(HaSpeaker.Choice.list(in.result));
+                }
                 break;
             case RESULT:
                 if (!in.success && in.id >= 0 && in.id == speakerSub) {
@@ -248,6 +274,8 @@ final class HaLink {
         authed = false;
         client = null;
         speakerSub = -1;
+        listSub = -1;
+        listCallback = null;
         setSpeaker(null);
         main.removeCallbacks(pingTick);
         main.removeCallbacks(stateTick);
