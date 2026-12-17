@@ -134,4 +134,50 @@ public class HaMessagesTest {
         assertNotNull(c.data);
         assertEquals(0, c.data.length());
     }
+
+    @Test
+    public void renderTemplateMessage() throws Exception {
+        JSONObject o = new JSONObject(HaMessages.renderTemplate(4, "{{ 1 }}"));
+        assertEquals("render_template", o.getString("type"));
+        assertEquals(4, o.getInt("id"));
+        assertEquals("{{ 1 }}", o.getString("template"));
+    }
+
+    @Test
+    public void unsubscribeMessage() throws Exception {
+        JSONObject o = new JSONObject(HaMessages.unsubscribe(9, 4));
+        assertEquals("unsubscribe_events", o.getString("type"));
+        assertEquals(9, o.getInt("id"));
+        assertEquals(4, o.getInt("subscription"));
+    }
+
+    @Test
+    public void templateResultAsObject() {
+        HaMessages.Incoming in = HaMessages.parse("{\"id\":4,\"type\":\"event\",\"event\":{\"result\":"
+                + "{\"entity_id\":\"media_player.a\",\"state\":\"playing\"},\"listeners\":{}}}");
+        assertEquals(HaMessages.Incoming.Type.TEMPLATE, in.type);
+        assertEquals(4, in.id);
+        assertTrue(in.result instanceof JSONObject);
+        assertEquals("playing", ((JSONObject) in.result).optString("state"));
+    }
+
+    @Test
+    public void templateResultAsTextOrEmpty() {
+        HaMessages.Incoming in = HaMessages.parse("{\"id\":4,\"type\":\"event\",\"event\":{\"result\":\"\"}}");
+        assertEquals(HaMessages.Incoming.Type.TEMPLATE, in.type);
+        assertEquals("", in.result);
+    }
+
+    @Test
+    public void commandEventsStillParseAsCommands() {
+        HaMessages.Incoming in = HaMessages.parse("{\"id\":2,\"type\":\"event\",\"event\":{\"event_type\":"
+                + "\"glasstv_command\",\"data\":{\"command\":\"timer.cancel\"}}}");
+        assertEquals(HaMessages.Incoming.Type.COMMAND, in.type);
+    }
+
+    @Test
+    public void otherEventWithoutResultIsOther() {
+        assertEquals(HaMessages.Incoming.Type.OTHER,
+                HaMessages.parse("{\"id\":3,\"type\":\"event\",\"event\":{\"event_type\":\"x\"}}").type);
+    }
 }

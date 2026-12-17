@@ -245,6 +245,7 @@ public class HomeKeyService extends AccessibilityService {
     /** MainActivity.onResume (true) and onPause (false): the clock over apps hides while Home is in front. */
     static void setHomeInFront(boolean inFront) {
         homeInFront = inFront;
+        HaLink.get().setHomeInFront(inFront);
         HomeKeyService s = instance;
         if (s != null && s.clock != null) {
             s.clock.setHomeInFront(inFront);

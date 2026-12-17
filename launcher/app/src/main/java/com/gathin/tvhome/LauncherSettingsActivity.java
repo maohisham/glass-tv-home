@@ -207,6 +207,18 @@ public class LauncherSettingsActivity extends Activity {
         addTextSetting(parent, "Device name", "Used when Home Assistant addresses one TV",
                 HaSettings.device(this), false,
                 v -> { Config.save(cfgDir, "ha_device", v); haChanged(); return true; });
+        addTextSetting(parent, "Speakers to show",
+                "media_player ids, comma separated. Their music shows on the Now Playing card, also when they play in a group",
+                HaSettings.speakers(this), false,
+                v -> {
+                    if (!v.trim().isEmpty() && HaSpeaker.entities(v).isEmpty()) {
+                        Toast.makeText(this, "Use ids like media_player.living_room_speaker", Toast.LENGTH_LONG).show();
+                        return false;
+                    }
+                    Config.save(cfgDir, "ha_speakers", String.join(",", HaSpeaker.entities(v)));
+                    haChanged();
+                    return true;
+                });
         addTextSetting(parent, "Access token", "Long-lived access token from your Home Assistant profile",
                 HaSettings.token(this), true,
                 v -> {

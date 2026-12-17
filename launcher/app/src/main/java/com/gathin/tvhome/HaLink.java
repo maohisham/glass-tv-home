@@ -40,6 +40,18 @@ final class HaLink {
     private int nextId = 1;
     private ConnectivityManager.NetworkCallback networkCallback;
 
+    // The speaker on the home screen's Now Playing card (HaSpeaker): one render_template subscription, only
+    // while Home is in front and the owner named a speaker.
+    interface SpeakerListener {
+        /** Null when nothing plays on the speaker or the link is down. */
+        void onSpeaker(HaSpeaker.State state);
+    }
+    private SpeakerListener speakerListener;
+    private HaSpeaker.State speaker;
+    private boolean homeInFront;
+    private int speakerSub = -1;
+    private String speakerTemplate;
+
     private final Runnable reconnect = this::connect;
     private final Runnable pingTick = this::pingTick;
     private final Runnable stateTick = this::reportState;
@@ -53,6 +65,44 @@ final class HaLink {
     String baseUrl() { return ctx == null ? null : HaAddress.toHttpBase(HaSettings.url(ctx)); }
 
     String token() { return ctx == null ? "" : HaSettings.token(ctx); }
+
+    /** The home screen's Now Playing card; it gets the current state at once. Main thread only. */
+    void setSpeakerListener(SpeakerListener l) {
+        speakerListener = l;
+        if (l != null) l.onSpeaker(speaker);
+    }
+
+    /** Home came to the front or left it: watch the speaker only while it is in front. Main thread only. */
+    void setHomeInFront(boolean inFront) {
+        homeInFront = inFront;
+        syncSpeaker();
+    }
+
+    /** A button on the card: one of HaSpeaker's services, sent for the player that is showing. */
+    void speakerCommand(String service) {
+        HaSpeaker.State s = speaker;
+        if (!authed || client == null || s == null) return;
+        String msg = HaSpeaker.serviceCall(nextId++, service, s.entity);
+        if (msg != null) client.send(msg);
+    }
+
+    /** Subscribes or unsubscribes so that a subscription exists exactly while it is wanted. */
+    private void syncSpeaker() {
+        boolean want = homeInFront && authed && client != null && speakerTemplate != null;
+        if (want && speakerSub < 0) {
+            speakerSub = nextId++;
+            client.send(HaMessages.renderTemplate(speakerSub, speakerTemplate));
+        } else if (!want && speakerSub >= 0) {
+            if (authed && client != null) client.send(HaMessages.unsubscribe(nextId++, speakerSub));
+            speakerSub = -1;
+            setSpeaker(null);
+        }
+    }
+
+    private void setSpeaker(HaSpeaker.State s) {
+        speaker = s;
+        if (speakerListener != null) speakerListener.onSpeaker(s);
+    }
 
     /** Called by HomeKeyService when it connects. */
     void start(Context c) {
@@ -81,6 +131,7 @@ final class HaLink {
         wsUrl = HaAddress.toWebSocketUrl(HaSettings.url(ctx));
         token = HaSettings.token(ctx);
         device = HaSettings.device(ctx);
+        speakerTemplate = HaSpeaker.template(HaSpeaker.entities(HaSettings.speakers(ctx)));
         if (!HaSettings.enabled(ctx) || wsUrl == null || token.isEmpty()) {
             setStatus(Status.NOT_CONFIGURED);
             return;
@@ -103,6 +154,8 @@ final class HaLink {
         WebSocketClient c = client;
         client = null;
         authed = false;
+        speakerSub = -1;
+        setSpeaker(null);
         awaitingPong = false;
         if (c != null) c.close();
     }
@@ -144,6 +197,8 @@ final class HaLink {
                 setStatus(Status.CONNECTED);
                 client.send(HaMessages.subscribeEvents(nextId++, HaMessages.EVENT_COMMAND));
                 reportState();
+                speakerSub = -1;
+                syncSpeaker();
                 awaitingPong = false;
                 main.removeCallbacks(pingTick);
                 main.postDelayed(pingTick, PING_MS);
@@ -169,7 +224,13 @@ final class HaLink {
                     }
                 }
                 break;
+            case TEMPLATE:
+                if (in.id == speakerSub) setSpeaker(HaSpeaker.State.from(in.result));
+                break;
             case RESULT:
+                if (!in.success && in.id >= 0 && in.id == speakerSub) {
+                    Log.w(TAG, "Home Assistant refused to watch the speaker; check the entity ids in Speakers to show");
+                }
                 if (!in.success && !warnedRefused) {
                     warnedRefused = true;
                     Log.w(TAG, "Home Assistant refused a request; the token's user may need to be an administrator");
@@ -186,6 +247,8 @@ final class HaLink {
     private void onDisconnected(Exception reason) {
         authed = false;
         client = null;
+        speakerSub = -1;
+        setSpeaker(null);
         main.removeCallbacks(pingTick);
         main.removeCallbacks(stateTick);
         if (authFailed || !started) return;

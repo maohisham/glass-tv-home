@@ -159,8 +159,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private View nowPlayingCard;
     private android.widget.ImageButton nowPlayingArt;
     private TextView nowPlayingTitle, nowPlayingSubtitle;
-    private android.widget.ImageButton btnNowPlayPause;
+    private android.widget.ImageButton btnNowPlayPause, btnNowStop;
     private boolean nowPlayingDismissed;
+    // The card shows the TV's own media or the owner's speaker (Home Assistant), see HaSpeaker.choose.
+    private NowPlayingManager.NowPlayingInfo localNow;
+    private HaSpeaker.State speakerNow;
+    private int nowSource = HaSpeaker.NONE;
+    private boolean nowPlayingEnabled = true;
+    private String speakerArtPath;
+    private android.graphics.Bitmap speakerArt;
     private final Runnable secondTick = new Runnable() {
         @Override public void run() {
             updatePrayerCountdown();
@@ -725,8 +732,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         nowPlayingArt    = (android.widget.ImageButton) findViewById(R.id.nowPlayingArt);
         nowPlayingArt.setOnClickListener(v -> {
-            NowPlayingManager.NowPlayingInfo info = NowPlayingManager.getCurrent();
-            if (info == null) return;
+            NowPlayingManager.NowPlayingInfo info = localNow;
+            if (nowSource != HaSpeaker.LOCAL || info == null) return;
             String pkg = info.controller.getPackageName();
             Intent appIntent = getPackageManager().getLaunchIntentForPackage(pkg);
             if (appIntent != null) {
@@ -737,25 +744,37 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         nowPlayingTitle  = findViewById(R.id.nowPlayingTitle);
         nowPlayingSubtitle = findViewById(R.id.nowPlayingSubtitle);
         btnNowPlayPause  = (android.widget.ImageButton) findViewById(R.id.btnNowPlayPause);
+        btnNowStop = (android.widget.ImageButton) findViewById(R.id.btnNowStop);
         findViewById(R.id.btnNowPrev).setOnClickListener(v -> {
-            NowPlayingManager.NowPlayingInfo info = NowPlayingManager.getCurrent();
+            if (nowSource == HaSpeaker.SPEAKER) { HaLink.get().speakerCommand(HaSpeaker.PREVIOUS); return; }
+            NowPlayingManager.NowPlayingInfo info = localNow;
             if (info != null) info.controller.getTransportControls().skipToPrevious();
         });
         btnNowPlayPause.setOnClickListener(v -> {
-            NowPlayingManager.NowPlayingInfo info = NowPlayingManager.getCurrent();
+            if (nowSource == HaSpeaker.SPEAKER) { HaLink.get().speakerCommand(HaSpeaker.PLAY_PAUSE); return; }
+            NowPlayingManager.NowPlayingInfo info = localNow;
             if (info == null) return;
             if (info.isPlaying) info.controller.getTransportControls().pause();
             else                info.controller.getTransportControls().play();
         });
         findViewById(R.id.btnNowNext).setOnClickListener(v -> {
-            NowPlayingManager.NowPlayingInfo info = NowPlayingManager.getCurrent();
+            if (nowSource == HaSpeaker.SPEAKER) { HaLink.get().speakerCommand(HaSpeaker.NEXT); return; }
+            NowPlayingManager.NowPlayingInfo info = localNow;
             if (info != null) info.controller.getTransportControls().skipToNext();
+        });
+        btnNowStop.setOnClickListener(v -> {
+            if (nowSource == HaSpeaker.SPEAKER) HaLink.get().speakerCommand(HaSpeaker.STOP);
         });
         findViewById(R.id.btnNowClose).setOnClickListener(v -> {
             nowPlayingDismissed = true;
             if (nowPlayingCard != null) nowPlayingCard.setVisibility(View.GONE);
         });
-        NowPlayingManager.setListener(info -> updateNowPlayingUi(info));
+        NowPlayingManager.setListener(info -> { localNow = info; updateNowPlayingUi(); });
+        HaLink.get().setSpeakerListener(state -> {
+            speakerNow = state;
+            loadSpeakerArt(state);
+            updateNowPlayingUi();
+        });
 
         // D-pad routing for Now Playing controls
         View.OnKeyListener nowPlayingKeys = (v, keyCode, event) -> {
@@ -778,6 +797,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         findViewById(R.id.btnNowPrev).setOnKeyListener(nowPlayingKeys);
         btnNowPlayPause.setOnKeyListener(nowPlayingKeys);
         findViewById(R.id.btnNowNext).setOnKeyListener(nowPlayingKeys);
+        btnNowStop.setOnKeyListener(nowPlayingKeys);
         findViewById(R.id.btnNowClose).setOnKeyListener(nowPlayingKeys);
 
         // Keep focus on the top bar at its ends and at the top: Android's focus finder would otherwise
@@ -1322,6 +1342,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     protected void onDestroy() {
         super.onDestroy();
         SleepTimer.get().setListener(null);
+        HaLink.get().setSpeakerListener(null);
         handler.removeCallbacks(aerialBackdropTick);
         if (aerialPlayer != null) { aerialPlayer.stop(); aerialPlayer = null; }
         SoundEffects.release();
@@ -2367,24 +2388,67 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 "Next %s in %02d:%02d:%02d", name, h, m, s));
     }
 
-    private void updateNowPlayingUi(NowPlayingManager.NowPlayingInfo info) {
+    private void updateNowPlayingUi() {
         if (nowPlayingCard == null) return;
-        if (info == null || nowPlayingDismissed) {
+        NowPlayingManager.NowPlayingInfo local = localNow;
+        HaSpeaker.State spk = speakerNow;
+        nowSource = HaSpeaker.choose(local != null, local != null && local.isPlaying,
+                spk != null, spk != null && spk.playing);
+        if (nowSource == HaSpeaker.NONE || nowPlayingDismissed || !nowPlayingEnabled) {
+            if (nowPlayingCard.hasFocus()) focusTile(lastFocused % COLUMNS);
             nowPlayingCard.setVisibility(View.GONE);
             return;
         }
+        boolean speaker = nowSource == HaSpeaker.SPEAKER;
         nowPlayingCard.setVisibility(View.VISIBLE);
-        nowPlayingTitle.setText(info.title);
-        nowPlayingSubtitle.setText(info.subtitle);
-        if (info.art != null) {
-            nowPlayingArt.setImageBitmap(info.art);
+        nowPlayingTitle.setText(speaker ? spk.title : local.title);
+        nowPlayingSubtitle.setText(speaker ? spk.subtitle : local.subtitle);
+        android.graphics.Bitmap art = speaker
+                ? (spk.picturePath != null && spk.picturePath.equals(speakerArtPath) ? speakerArt : null)
+                : local.art;
+        if (art != null) {
+            nowPlayingArt.setImageBitmap(art);
+        } else if (speaker) {
+            nowPlayingArt.setImageResource(R.drawable.ic_speaker);
         } else {
             nowPlayingArt.setImageDrawable(null);
         }
-        btnNowPlayPause.setImageResource(
-                info.isPlaying ? R.drawable.ic_pause : R.drawable.ic_play);
+        boolean playing = speaker ? spk.playing : local.isPlaying;
+        btnNowPlayPause.setImageResource(playing ? R.drawable.ic_pause : R.drawable.ic_play);
+        if (!speaker && btnNowStop.hasFocus()) btnNowPlayPause.requestFocus();
+        btnNowStop.setVisibility(speaker ? View.VISIBLE : View.GONE);
         // Keep title scrolling when focused
         nowPlayingTitle.setSelected(true);
+    }
+
+    /** Fetches the speaker's picture from Home Assistant (only a checked path on its host), off the main thread. */
+    private void loadSpeakerArt(HaSpeaker.State state) {
+        String path = state == null ? null : state.picturePath;
+        if (path == null) { speakerArtPath = null; speakerArt = null; return; }
+        if (path.equals(speakerArtPath)) return;
+        speakerArtPath = path;
+        speakerArt = null;
+        String url = HaPopupRequest.urlFor(HaLink.get().baseUrl(), path);
+        if (url == null) return;
+        String token = HaLink.get().token();
+        int size = Math.round(80 * getResources().getDisplayMetrics().density);
+        Thread t = new Thread(() -> {
+            android.graphics.Bitmap bmp = null;
+            try (HaHttp.Response r = HaHttp.get(url, token, 5_000, 10_000, null)) {
+                if (r.head.status == 200) bmp = HaPopups.decode(HaHttp.readAll(r.body, 4 * 1024 * 1024), size);
+            } catch (java.io.IOException | RuntimeException e) {
+                android.util.Log.w("TvHome.Speaker", "speaker picture failed: " + e.getClass().getSimpleName());
+            }
+            android.graphics.Bitmap b = bmp;
+            if (b == null) return;
+            handler.post(() -> {
+                if (!path.equals(speakerArtPath)) return;
+                speakerArt = b;
+                updateNowPlayingUi();
+            });
+        }, "SpeakerArt");
+        t.setDaemon(true);
+        t.start();
     }
 
     private void updateMemoryWidget() {
@@ -2519,6 +2583,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (ayatArabic != null) ayatArabic.setVisibility(quranVis);
         if (ayatTranslation != null) ayatTranslation.setVisibility(quranVis);
         // Now Playing: disabled by toggle hides the card entirely regardless of media state
+        nowPlayingEnabled = c.widgetNowPlaying;
         if (!c.widgetNowPlaying && nowPlayingCard != null) {
             nowPlayingCard.setVisibility(View.GONE);
             handler.removeCallbacks(nowPlayingPoll);
