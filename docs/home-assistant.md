@@ -2,7 +2,8 @@
 
 Glass TV can keep one connection open to your own Home Assistant (HA). Through it, HA can start, change and
 cancel the **sleep timer** and see what the timer is doing, show a **notification card** on the TV, and pop up
-a **live camera** (for example the front door when someone rings). You set it up once.
+a **live camera** (for example the front door when someone rings), and show what a **speaker** is playing on
+the home screen with buttons to pause or stop it. You set it up once.
 
 It is **off by default**. With it off or not set up, the launcher makes no connection to anything but the
 weekly places pictures. When it is on, the only place it talks to is the HA address you typed in: the
@@ -159,6 +160,30 @@ mode: single
 ```
 
 `notify.*` and `camera.*` take `device` like the timer commands, to show on one TV only.
+
+## Speaker on the home screen
+
+When a speaker that Home Assistant knows is playing, the home screen's **Now Playing** card (below the weather
+pill) shows it: picture, title, artist, and Previous, Play/Pause, Next and **Stop**. Go down from the top
+bar to reach the buttons with the remote. It shows on the Glass TV home screen only, not over other apps.
+
+1. In **Launcher Settings → Home Assistant → Speakers to show**, type the speaker's `media_player` id, for
+   example `media_player.living_room_speaker`. Several ids are separated by commas (for example the Google
+   Cast and the Music Assistant entity of the same speaker). Or put `"ha_speakers"` in a theme's `config.json`.
+2. A group counts when its `group_members` include one of those ids (Music Assistant groups, Sonos and other
+   groups that list their members). **Google Cast groups do not list their members**: add the Cast group's own
+   id to the list if you play to it.
+3. If several match, a playing one beats a paused one, then the group beats its member. **Stop on a group stops
+   the whole group.**
+
+Nothing is shown when the speaker is idle, off or stopped, or when the **Now Playing** widget is switched off.
+When the TV itself plays something too, the one that is playing wins; if both play, the TV's own media wins.
+
+The TV only watches the speaker while the home screen is in front (one `render_template` subscription that HA
+updates when a media player changes), and the buttons call `media_player.media_play_pause`, `media_stop`,
+`media_next_track` and `media_previous_track` on that player only. Pictures are only loaded when they are on your
+HA address; a picture on another site (a streaming service's art) is not fetched, so the token never leaves
+your HA. A radio stream whose title is only its address shows as *Radio stream*.
 
 ## State: the TV to Home Assistant
 

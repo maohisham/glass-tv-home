@@ -35,18 +35,24 @@ final class HaMessages {
 
     /** One message from Home Assistant, reduced to what the launcher acts on. */
     static final class Incoming {
-        enum Type { AUTH_REQUIRED, AUTH_OK, AUTH_INVALID, COMMAND, RESULT, PONG, OTHER }
+        enum Type { AUTH_REQUIRED, AUTH_OK, AUTH_INVALID, COMMAND, TEMPLATE, RESULT, PONG, OTHER }
 
         final Type type;
         final Command command;   // only for COMMAND
-        final int id;            // only for RESULT / PONG, else -1
+        final int id;            // only for RESULT / PONG / TEMPLATE, else -1
         final boolean success;   // only for RESULT
+        final Object result;     // only for TEMPLATE: the rendered result (a JSONObject, text, ...)
 
         Incoming(Type type, Command command, int id, boolean success) {
+            this(type, command, id, success, null);
+        }
+
+        Incoming(Type type, Command command, int id, boolean success, Object result) {
             this.type = type;
             this.command = command;
             this.id = id;
             this.success = success;
+            this.result = result;
         }
     }
 
@@ -64,6 +70,26 @@ final class HaMessages {
         try {
             return new JSONObject().put("id", id).put("type", "subscribe_events")
                     .put("event_type", eventType).toString();
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Asks Home Assistant to render a template now and again whenever its result changes. */
+    static String renderTemplate(int id, String template) {
+        try {
+            return new JSONObject().put("id", id).put("type", "render_template").put("template", template)
+                    .put("report_errors", false).toString();
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Ends a subscription (also a {@code render_template} one) by the id it was made with. */
+    static String unsubscribe(int id, int subscription) {
+        try {
+            return new JSONObject().put("id", id).put("type", "unsubscribe_events")
+                    .put("subscription", subscription).toString();
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }
@@ -112,7 +138,12 @@ final class HaMessages {
 
     private static Incoming parseEvent(JSONObject o) {
         JSONObject ev = o.optJSONObject("event");
-        if (ev == null || !EVENT_COMMAND.equals(ev.opt("event_type"))) return OTHER;
+        if (ev == null) return OTHER;
+        if (!ev.has("event_type") && ev.has("result")) {
+            // A render_template subscription: the caller matches it by id.
+            return new Incoming(Incoming.Type.TEMPLATE, null, o.optInt("id", -1), false, ev.opt("result"));
+        }
+        if (!EVENT_COMMAND.equals(ev.opt("event_type"))) return OTHER;
         JSONObject data = ev.optJSONObject("data");
         if (data == null) return OTHER;
         Object name = data.opt("command");

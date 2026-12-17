@@ -70,6 +70,13 @@ final class HaSettings {
         return s.isEmpty() ? DEFAULT_DEVICE : s;
     }
 
+    /** The owner's "Speakers to show": media_player ids separated by commas or spaces; empty when not set. */
+    static String speakers(Context ctx) {
+        JSONObject j = overlay(ctx);
+        Object v = j == null ? null : j.opt("ha_speakers");
+        return v instanceof String ? ((String) v).trim() : "";
+    }
+
     private static SharedPreferences prefs(Context ctx) {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }

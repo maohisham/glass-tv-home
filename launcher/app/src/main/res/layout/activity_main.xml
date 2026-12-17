@@ -642,6 +642,17 @@
                     android:contentDescription="Next"
                     android:alpha="0.8" />
 
+                <!-- Stop: only for the speaker (Home Assistant), see HaSpeaker -->
+                <ImageButton
+                    android:id="@+id/btnNowStop"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:src="@drawable/ic_stop"
+                    android:scaleType="center"
+                    android:background="@drawable/bg_now_playing_btn"
+                    android:contentDescription="Stop"
+                    android:visibility="gone" />
+
                 <ImageButton
                     android:id="@+id/btnNowClose"
                     android:layout_width="32dp"
