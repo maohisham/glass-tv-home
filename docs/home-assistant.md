@@ -167,9 +167,11 @@ When a speaker that Home Assistant knows is playing, the home screen's **Now Pla
 pill) shows it: picture, title, artist, and Previous, Play/Pause, Next and **Stop**. Go down from the top
 bar to reach the buttons with the remote. It shows on the Glass TV home screen only, not over other apps.
 
-1. In **Launcher Settings → Home Assistant → Speakers to show**, type the speaker's `media_player` id, for
-   example `media_player.living_room_speaker`. Several ids are separated by commas (for example the Google
-   Cast and the Music Assistant entity of the same speaker). Or put `"ha_speakers"` in a theme's `config.json`.
+1. In **Launcher Settings → Home Assistant → Speakers to show**, tick the speakers in the list of every
+   media player your HA knows (name, "group" or "offline", and the entity id below it, since several devices
+   can share a name), then **Save**. Tick both the Google Cast and the Music Assistant entity of the same
+   speaker if you have both. Without a connection to HA the row opens a text box instead, where you type the
+   `media_player` ids separated by commas. A theme can also set `"ha_speakers"` in its `config.json`.
 2. A group counts when its `group_members` include one of those ids (Music Assistant groups, Sonos and other
    groups that list their members). **Google Cast groups do not list their members**: add the Cast group's own
    id to the list if you play to it.

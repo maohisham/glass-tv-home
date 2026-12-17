@@ -1,9 +1,11 @@
 package com.gathin.tvhome;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -13,7 +15,8 @@ import java.util.regex.Pattern;
  * answer means, and the button presses sent back. Pure Java: no Android classes.
  */
 final class HaSpeaker {
-    static final int MAX_ENTITIES = 8;
+    static final int MAX_ENTITIES = 16;
+    static final int MAX_CHOICES = 200;
     static final int MAX_TEXT = 120;
 
     static final String PLAY_PAUSE = "media_play_pause";
@@ -157,5 +160,109 @@ final class HaSpeaker {
         if (!localPresent) return SPEAKER;
         if (speakerPlaying && !localPlaying) return SPEAKER;
         return LOCAL;
+    }
+
+    // ---- picking speakers from a list (Launcher Settings) ----
+
+    /** Renders every media player as a JSON list of {@code id}, {@code name}, {@code group}, {@code offline}. */
+    static String listTemplate() {
+        return "{%- set ns = namespace(l=[]) -%}"
+                + "{%- for p in states.media_player -%}"
+                + "{%- set g = p.attributes.get('group_members') -%}"
+                + "{%- set ns.l = ns.l + [{'id': p.entity_id, 'name': p.name,"
+                + " 'group': (g is iterable and g is not string and (g | count) > 0),"
+                + " 'offline': p.state == 'unavailable'}] -%}"
+                + "{%- endfor -%}"
+                + "{{ ns.l | tojson }}";
+    }
+
+    /** One media player Home Assistant knows. */
+    static final class Choice {
+        final String id;
+        final String name;
+        final boolean group;
+        final boolean offline;
+
+        Choice(String id, String name, boolean group, boolean offline) {
+            this.id = id;
+            this.name = name;
+            this.group = group;
+            this.offline = offline;
+        }
+
+        /** Two lines: the name with "group" or "offline", then the entity id (names are often shared). */
+        String label() {
+            return name + (group ? " · group" : "") + (offline ? " · offline" : "") + "\n" + id;
+        }
+
+        /** Home Assistant's answer to {@link #listTemplate()} (an array, or its JSON text): checked, sorted by name. */
+        static List<Choice> list(Object result) {
+            JSONArray a = null;
+            if (result instanceof JSONArray) {
+                a = (JSONArray) result;
+            } else if (result instanceof String) {
+                try {
+                    a = new JSONArray((String) result);
+                } catch (JSONException e) {
+                    a = null;
+                }
+            }
+            List<Choice> out = new ArrayList<>();
+            if (a == null) return out;
+            for (int i = 0; i < a.length() && out.size() < MAX_CHOICES; i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o == null) continue;
+                String id = o.optString("id", "");
+                if (!valid(id)) continue;
+                String name = HaPopupRequest.text(o.opt("name"), MAX_TEXT).replace('\n', ' ');
+                out.add(new Choice(id, name.isEmpty() ? id : name, o.optBoolean("group", false),
+                        o.optBoolean("offline", false)));
+            }
+            Collections.sort(out, (x, y) -> {
+                int c = x.name.compareToIgnoreCase(y.name);
+                return c != 0 ? c : x.id.compareTo(y.id);
+            });
+            return out;
+        }
+    }
+
+    /** The list to show: what Home Assistant listed, then chosen ids it no longer lists (so none is lost). */
+    static List<Choice> pickerItems(List<Choice> listed, List<String> current) {
+        List<Choice> out = new ArrayList<>(listed);
+        for (String id : current) {
+            boolean found = false;
+            for (Choice c : listed) if (c.id.equals(id)) { found = true; break; }
+            if (!found && valid(id)) out.add(new Choice(id, id, false, false));
+        }
+        return out;
+    }
+
+    static boolean[] ticked(List<Choice> items, List<String> current) {
+        boolean[] t = new boolean[items.size()];
+        for (int i = 0; i < t.length; i++) t[i] = current.contains(items.get(i).id);
+        return t;
+    }
+
+    /** The ticked ids, in list order, as the setting stores them. */
+    static String chosen(List<Choice> items, boolean[] ticked) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < items.size() && i < ticked.length; i++) {
+            if (!ticked[i]) continue;
+            if (b.length() > 0) b.append(',');
+            b.append(items.get(i).id);
+        }
+        return b.toString();
+    }
+
+    /** The chosen speakers' names (their ids when Home Assistant did not list them), for the settings row. */
+    static String summary(List<Choice> items, List<String> current) {
+        StringBuilder b = new StringBuilder();
+        for (String id : current) {
+            String name = id;
+            for (Choice c : items) if (c.id.equals(id)) { name = c.name; break; }
+            if (b.length() > 0) b.append(", ");
+            b.append(name);
+        }
+        return b.toString();
     }
 }
