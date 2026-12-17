@@ -199,7 +199,7 @@ final class Backdrop {
      */
     static void update(Bitmap wallpaper, int screenW, int screenH, int multiply, Executor worker, Handler main) {
         if (wallpaper == null || screenW <= 0 || screenH <= 0) return;
-        worker.execute(() -> {
+        Background.run(worker, () -> {
             Bitmap small = render(wallpaper, screenW, screenH, multiply);
             main.post(() -> present(small, 0));
         });
