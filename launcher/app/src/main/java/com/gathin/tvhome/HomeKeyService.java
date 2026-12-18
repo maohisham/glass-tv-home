@@ -267,6 +267,12 @@ public class HomeKeyService extends AccessibilityService {
         if (s != null && s.clock != null) s.clock.reloadSetting();
     }
 
+    /** The Launcher Settings pointer sliders changed. */
+    static void pointerSettingsChanged() {
+        HomeKeyService s = instance;
+        if (s != null && s.remoteInput != null) s.remoteInput.settingsChanged();
+    }
+
     /** Returns the running service instance or null if not connected. */
     public static HomeKeyService getInstance() { return instance; }
 

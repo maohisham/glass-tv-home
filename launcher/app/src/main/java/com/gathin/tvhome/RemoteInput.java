@@ -32,6 +32,7 @@ import java.util.List;
 final class RemoteInput implements HaInputCommands.Target {
     private static final String TAG = "TvHome.RemoteInput";
     private static final long HIDE_AFTER_MS = 6000;
+    private static final long LONG_TAP_MS = 700;
 
     private final AccessibilityService service;
     private final WindowManager wm;
@@ -87,6 +88,32 @@ final class RemoteInput implements HaInputCommands.Target {
     private final ScrollAccumulator scrolls = new ScrollAccumulator(70, 400);
     private int x = -1;
     private int y = -1;
+    private PointerSettings settings;
+    private final TapTracker taps = new TapTracker();
+    private GestureDescription.StrokeDescription lastStroke;
+    private final DragSession drag = new DragSession(new DragSession.Sink() {
+        @Override
+        public boolean segment(int fx, int fy, int tx, int ty, boolean more, long ms) {
+            return dragStroke(fx, fy, tx, ty, more, ms);
+        }
+        @Override
+        public void finished() {
+            lastStroke = null;
+            gestures.finished();
+            main.removeCallbacks(dragWatch);
+        }
+    });
+    private final Runnable dragWatch = new Runnable() {
+        @Override public void run() {
+            if (!drag.active()) return;
+            if (drag.expired(SystemClock.uptimeMillis())) {
+                Log.w(TAG, "no drag for a while: letting go");
+                drag.end(SystemClock.uptimeMillis());
+            } else {
+                main.postDelayed(this, 2000);
+            }
+        }
+    };
 
     private final Runnable hide = new Runnable() {
         @Override public void run() { showPointer(false); }
@@ -96,6 +123,7 @@ final class RemoteInput implements HaInputCommands.Target {
         this.service = service;
         this.wm = wm;
         this.dp = service.getResources().getDisplayMetrics().density;
+        this.settings = readSettings();
         this.pointer = new PointerOverlay<>(new DotWindows());
         SystemKeyboard sys = new SystemKeyboard(service);
         String glass = new ComponentName(service, GlassKeyboardService.class).flattenToShortString();
@@ -120,7 +148,23 @@ final class RemoteInput implements HaInputCommands.Target {
         }
     }
 
+    private PointerSettings readSettings() {
+        java.io.File dir = Config.dir(service);
+        return PointerSettings.from(dir == null ? null : Config.read(new java.io.File(dir, Config.FILE_NAME)));
+    }
+
+    /** Launcher Settings changed the pointer: apply it now and show the arrow so the change can be seen. */
+    void settingsChanged() {
+        settings = readSettings();
+        boolean wasShown = pointer.isShown();
+        pointer.hide();
+        showPointer(true);
+        if (!wasShown) main.postDelayed(hide, HIDE_AFTER_MS);
+    }
+
     void stop() {
+        if (drag.active()) drag.end(SystemClock.uptimeMillis());
+        main.removeCallbacks(dragWatch);
         main.removeCallbacks(keyboardCheck);
         main.removeCallbacks(applyPending);
         gestures.stop();
@@ -211,7 +255,7 @@ final class RemoteInput implements HaInputCommands.Target {
             x = m.widthPixels / 2;
             y = m.heightPixels / 2;
         }
-        int[] p = PointerMath.move(x, y, dx, dy, m.widthPixels, m.heightPixels);
+        int[] p = PointerMath.move(x, y, settings.scale(dx), settings.scale(dy), m.widthPixels, m.heightPixels);
         x = p[0];
         y = p[1];
         smoother.setTarget(x, y);
@@ -227,9 +271,11 @@ final class RemoteInput implements HaInputCommands.Target {
 
     @Override
     public void tap() {
-        if (x < 0) return;
+        if (x < 0 || drag.active()) return;
+        // A quick second tap must reach the app as a real touch, or it is not a double-tap.
+        boolean second = taps.isDouble(x, y, SystemClock.uptimeMillis());
         // Apps made for the remote often ignore touch but answer a click on the item itself.
-        AccessibilityNodeInfo item = clickableAtPointer();
+        AccessibilityNodeInfo item = second ? null : clickableAtPointer();
         if (item != null && item.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
             main.removeCallbacks(hide);
             main.postDelayed(hide, HIDE_AFTER_MS);
@@ -244,7 +290,7 @@ final class RemoteInput implements HaInputCommands.Target {
 
     @Override
     public void scroll(int step) {
-        if (x < 0 || step == 0) return;
+        if (x < 0 || step == 0 || drag.active()) return;
         // Small steps are added up: a swipe shorter than the touch slop would be a tap, not a scroll.
         int dy = scrolls.add(step, SystemClock.uptimeMillis());
         if (dy == 0) return;
@@ -257,6 +303,88 @@ final class RemoteInput implements HaInputCommands.Target {
         p.moveTo(x, ends[0]);
         p.lineTo(x, ends[1]);
         gesture(p, 100);
+    }
+
+    @Override
+    public void dragStart() {
+        if (x < 0) {
+            showPointer(true);
+        }
+        if (drag.active()) return;
+        long now = SystemClock.uptimeMillis();
+        if (!gestures.tryStart(now)) return;
+        keepPointer();
+        if (!drag.start(x, y, now)) return; // the sink already freed the gate
+        main.removeCallbacks(dragWatch);
+        main.postDelayed(dragWatch, 2000);
+    }
+
+    @Override
+    public void dragBy(int dx, int dy) {
+        moveBy(dx, dy);
+        if (drag.active()) drag.moveTo(x, y, SystemClock.uptimeMillis());
+    }
+
+    @Override
+    public void dragEnd() {
+        if (drag.active()) drag.end(SystemClock.uptimeMillis());
+        keepPointer();
+    }
+
+    @Override
+    public void longTap() {
+        if (x < 0 || drag.active()) return;
+        Path p = new Path();
+        p.moveTo(x, y);
+        gesture(p, LONG_TAP_MS);
+        keepPointer();
+    }
+
+    @Override
+    public void doubleTap() {
+        if (x < 0 || drag.active()) return;
+        if (!gestures.tryStart(SystemClock.uptimeMillis())) return;
+        Path a = new Path();
+        a.moveTo(x, y);
+        Path b = new Path();
+        b.moveTo(x, y);
+        GestureDescription g = new GestureDescription.Builder()
+                .addStroke(new GestureDescription.StrokeDescription(a, 0, 50))
+                .addStroke(new GestureDescription.StrokeDescription(b, 170, 50))
+                .build();
+        dispatch(g);
+        keepPointer();
+    }
+
+    private void keepPointer() {
+        main.removeCallbacks(hide);
+        main.postDelayed(hide, HIDE_AFTER_MS);
+    }
+
+    /** One stroke of a drag. A later stroke continues the one before it. */
+    private boolean dragStroke(int fx, int fy, int tx, int ty, boolean more, long ms) {
+        Path p = new Path();
+        p.moveTo(fx, fy);
+        if (tx != fx || ty != fy) p.lineTo(tx, ty);
+        GestureDescription.StrokeDescription st;
+        try {
+            st = lastStroke == null
+                    ? new GestureDescription.StrokeDescription(p, 0, ms, more)
+                    : lastStroke.continueStroke(p, 0, ms, more);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "drag stroke refused: " + e.getMessage());
+            return false;
+        }
+        lastStroke = st;
+        AccessibilityService.GestureResultCallback done = new AccessibilityService.GestureResultCallback() {
+            @Override public void onCompleted(GestureDescription d) { drag.segmentDone(SystemClock.uptimeMillis()); }
+            @Override public void onCancelled(GestureDescription d) { drag.cancelled(); }
+        };
+        try {
+            return service.dispatchGesture(new GestureDescription.Builder().addStroke(st).build(), done, main);
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     @Override
@@ -325,7 +453,7 @@ final class RemoteInput implements HaInputCommands.Target {
     private final class DotWindows implements PointerOverlay.Windows<View> {
         @Override
         public View add(int px, int py) {
-            PointerArrowView v = new PointerArrowView(service);
+            PointerArrowView v = new PointerArrowView(service, settings);
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                     v.widthPx(), v.heightPx(),
                     WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -364,9 +492,13 @@ final class RemoteInput implements HaInputCommands.Target {
 
     private void gesture(Path path, long durationMs) {
         if (!gestures.tryStart(SystemClock.uptimeMillis())) return;
-        GestureDescription g = new GestureDescription.Builder()
+        dispatch(new GestureDescription.Builder()
                 .addStroke(new GestureDescription.StrokeDescription(path, 0, durationMs))
-                .build();
+                .build());
+    }
+
+    /** Sends a gesture the gate has already allowed; frees the gate when it ends or is refused. */
+    private void dispatch(GestureDescription g) {
         AccessibilityService.GestureResultCallback done = new AccessibilityService.GestureResultCallback() {
             @Override public void onCompleted(GestureDescription d) { gestures.finished(); }
             @Override public void onCancelled(GestureDescription d) { gestures.finished(); }

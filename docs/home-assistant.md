@@ -202,7 +202,23 @@ in Accessibility settings: the pointer's taps need the **gestures** permission i
 | `mouse.move` | `dx`, `dy` | Moves the pointer by that many pixels (up to 400 each), keeping it on screen. It appears on the first move and hides itself after 6 seconds. |
 | `mouse.click` | not used | Clicks the item under the pointer; where there is none it can click, taps there instead. |
 | `mouse.scroll` | `dy` | Swipes at the pointer so the content scrolls by about `dy` pixels (positive: down). |
+| `mouse.down` | not used | Presses and holds a finger at the pointer (the start of a drag). Ignored while a drag is already on. |
+| `mouse.drag` | `dx`, `dy` | Moves the pointer like `mouse.move`, and drags the held finger with it. Moves that arrive faster than the TV can draw them are merged. |
+| `mouse.up` | not used | Lets go. Without any move since `mouse.down` the press is held to about 0.65 s in all, so apps see a **long press**, not a tap. A drag with no `mouse.drag` for 10 seconds lets go by itself. |
+| `mouse.longclick` | not used | A long press at the pointer (0.7 s). |
+| `mouse.doubleclick` | not used | Two quick taps at the pointer. A `mouse.click` that follows another within 0.35 s and 24 px is also sent as a real touch, so two quick taps are a double-tap to apps. |
 | `mouse.show`, `mouse.hide` | not used | Shows or hides the pointer. |
+
+**Pointer settings.** Launcher Settings → Pointer has three sliders, applied at once (the arrow shows while you
+move one): speed 50 to 300 % (scales every `mouse.move` and `mouse.drag` step on the TV), size 70 to 200 % and
+opacity 30 to 100 %. They are stored as `pointer_speed`, `pointer_size` and `pointer_opacity` in `config.json`.
+
+**Drag, long press and double-tap.** The touchpad card (`www/tv-remote-card.js`, resource `?v=8`) sends them:
+hold one finger still for about half a second (the pad lights up and the phone buzzes), then move to drag
+(sliders, seek bars, reordering); lift to let go. Lift without moving for a long press. Two quick taps are a
+double-tap. While a drag is on, clicks and scrolls are ignored, one gesture runs at a time, and Glass TV lets go
+by itself if Home Assistant goes quiet. Drags are real touch strokes (Android 8 or newer), so they work in apps
+that take touch input; apps that only answer the remote ignore them, as they ignore taps.
 
 **Typing into apps with no text field (YouTube, Nuvio).** Those draw their own screen, so the accessibility route
 finds nothing to type into. For them Glass TV has a keyboard with no keys on screen, **Glass TV keyboard**. Enable
