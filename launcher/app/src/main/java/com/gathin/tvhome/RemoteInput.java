@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
+import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
@@ -16,6 +17,10 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * The Android side of {@link HaInputCommands}: types into the focused field, and draws a pointer over every
@@ -56,10 +61,11 @@ final class RemoteInput implements HaInputCommands.Target {
 
     @Override
     public boolean setText(String text) {
-        AccessibilityNodeInfo root = service.getRootInActiveWindow();
-        if (root == null) return false;
-        AccessibilityNodeInfo field = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-        if (field == null) return false;
+        AccessibilityNodeInfo field = focusedField();
+        if (field == null) {
+            Log.w(TAG, "no focused text field (apps that draw their own keyboard, like YouTube, have none)");
+            return false;
+        }
         Bundle args = new Bundle();
         args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
         boolean ok = field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
@@ -78,11 +84,22 @@ final class RemoteInput implements HaInputCommands.Target {
     @Override
     public boolean enter() {
         if (Build.VERSION.SDK_INT < 30) return false;
-        AccessibilityNodeInfo root = service.getRootInActiveWindow();
-        if (root == null) return false;
-        AccessibilityNodeInfo field = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-        if (field == null) return false;
+        AccessibilityNodeInfo field = focusedField();
+        if (field == null) {
+            Log.w(TAG, "enter: no focused text field");
+            return false;
+        }
         return field.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId());
+    }
+
+    /** The field with input focus, or else an editable field with accessibility focus; null when none. */
+    private AccessibilityNodeInfo focusedField() {
+        AccessibilityNodeInfo root = service.getRootInActiveWindow();
+        if (root == null) return null;
+        AccessibilityNodeInfo f = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        if (f != null) return f;
+        f = root.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
+        return f != null && f.isEditable() ? f : null;
     }
 
     @Override
@@ -108,6 +125,13 @@ final class RemoteInput implements HaInputCommands.Target {
     @Override
     public void tap() {
         if (x < 0) return;
+        // Apps made for the remote often ignore touch but answer a click on the item itself.
+        AccessibilityNodeInfo item = clickableAtPointer();
+        if (item != null && item.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+            main.removeCallbacks(hide);
+            main.postDelayed(hide, HIDE_AFTER_MS);
+            return;
+        }
         Path p = new Path();
         p.moveTo(x, y);
         gesture(p, 50);
@@ -142,6 +166,47 @@ final class RemoteInput implements HaInputCommands.Target {
         }
         pointer.showAt(x, y);
         main.postDelayed(hide, HIDE_AFTER_MS);
+    }
+
+    /** The clickable item under the pointer in the top-most app or system window there, or null. */
+    private AccessibilityNodeInfo clickableAtPointer() {
+        List<AccessibilityWindowInfo> windows;
+        try {
+            windows = new ArrayList<>(service.getWindows());
+        } catch (RuntimeException e) {
+            return null;
+        }
+        Collections.sort(windows, (a, b) -> Integer.compare(b.getLayer(), a.getLayer()));
+        Rect r = new Rect();
+        for (AccessibilityWindowInfo w : windows) {
+            if (w.getType() == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue;
+            w.getBoundsInScreen(r);
+            if (!r.contains(x, y)) continue;
+            AccessibilityNodeInfo root = w.getRoot();
+            if (root == null) return null;
+            Item hit = NodeHit.clickableAt(new Item(root), x, y);
+            return hit == null ? null : hit.node;
+        }
+        return null;
+    }
+
+    /** {@link NodeHit}'s view of an accessibility node. */
+    private static final class Item implements NodeHit.Node<Item> {
+        final AccessibilityNodeInfo node;
+        private final Rect bounds = new Rect();
+
+        Item(AccessibilityNodeInfo node) {
+            this.node = node;
+            node.getBoundsInScreen(bounds);
+        }
+        @Override public boolean contains(int px, int py) { return bounds.contains(px, py); }
+        @Override public boolean clickable() { return node.isClickable() && node.isEnabled(); }
+        @Override public boolean visible() { return node.isVisibleToUser(); }
+        @Override public int childCount() { return node.getChildCount(); }
+        @Override public Item child(int i) {
+            AccessibilityNodeInfo c = node.getChild(i);
+            return c == null ? null : new Item(c);
+        }
     }
 
     /** The pointer's window: a white dot in an accessibility overlay that never takes touches or focus. */

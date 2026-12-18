@@ -12,6 +12,9 @@ Tests first (JVM tests in `launcher/app/src/test`).
    Android 11's system process crashes if a gesture ends after the service was cut off.
 3. **Wiring.** Register `kbd` and `mouse` in `HomeKeyService.onServiceConnected`; hide the dot on unbind.
    `canPerformGestures="true"` in `res/xml/home_key_service.xml`.
+3b. **More apps.** `mouse.click` first clicks the clickable item under the pointer (`NodeHit`, test:
+   `NodeHitTest`), then falls back to the tap gesture. `kbd.*` also looks for an editable field with
+   accessibility focus, and logs when there is no field at all.
 4. **Docs** in `docs/home-assistant.md`; **version** 4.8.0 (versionCode 15).
 5. **On the Shield:** `adb install -r`, switch the Home key service off and on, then try typing in a search
    field and moving, tapping and scrolling with the pointer.

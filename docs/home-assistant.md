@@ -200,12 +200,13 @@ in Accessibility settings: the pointer's taps need the **gestures** permission i
 | `kbd.enter` | not used | Presses the keyboard's action key (Enter, Search or Go) in the focused field. Android 11 or newer. |
 | `kbd.back` | not used | The remote's Back button. |
 | `mouse.move` | `dx`, `dy` | Moves the pointer by that many pixels (up to 400 each), keeping it on screen. It appears on the first move and hides itself after 6 seconds. |
-| `mouse.click` | not used | Taps where the pointer is. |
+| `mouse.click` | not used | Clicks the item under the pointer; where there is none it can click, taps there instead. |
 | `mouse.scroll` | `dy` | Swipes at the pointer so the content scrolls by about `dy` pixels (positive: down). |
 | `mouse.show`, `mouse.hide` | not used | Shows or hides the pointer. |
 
-A field that does not allow text to be set from outside (some games and custom keyboards) ignores `kbd.set`.
-Taps and scrolls reach only apps that take touch input. Typed text is never written to the log.
+A field that does not allow text to be set from outside (some games and custom keyboards) ignores `kbd.set`,
+and apps that draw their whole screen themselves, like YouTube on Android TV, have no field to type into.
+Clicks reach apps that expose their items to accessibility or take touch input; scrolls need touch input. Typed text is never written to the log.
 
 ## State: the TV to Home Assistant
 
