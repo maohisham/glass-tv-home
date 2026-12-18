@@ -1,0 +1,13 @@
+# Live keyboard and pointer: Plan
+
+Spec: [../specs/2026-12-18-live-keyboard-pointer-design.md](../specs/2026-12-18-live-keyboard-pointer-design.md).
+Tests first (JVM tests in `launcher/app/src/test`).
+
+1. **Parsing and limits in `HaInputCommands`**, behind a `Target` interface; `PointerMath.move` and
+   `PointerMath.dotOrigin`. Test: `HaInputCommandsTest`.
+2. **`RemoteInput`** implements `Target` with accessibility actions, an overlay dot and `dispatchGesture`.
+3. **Wiring.** Register `kbd` and `mouse` in `HomeKeyService.onServiceConnected`; hide the dot on unbind.
+   `canPerformGestures="true"` in `res/xml/home_key_service.xml`.
+4. **Docs** in `docs/home-assistant.md`; **version** 4.8.0 (versionCode 15).
+5. **On the Shield:** `adb install -r`, switch the Home key service off and on, then try typing in a search
+   field and moving, tapping and scrolling with the pointer.

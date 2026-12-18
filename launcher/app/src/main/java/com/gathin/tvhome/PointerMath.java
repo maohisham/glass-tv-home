@@ -12,4 +12,9 @@ final class PointerMath {
                 Math.max(0, Math.min(maxX, x + dx)),
                 Math.max(0, Math.min(maxY, y + dy))};
     }
+
+    /** Where to put the top-left corner of a dot {@code size} wide so that its centre is on {@code point}. */
+    static int dotOrigin(int point, int size) {
+        return point - size / 2;
+    }
 }

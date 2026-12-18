@@ -1,0 +1,39 @@
+# Live keyboard and pointer from Home Assistant: Design
+
+**Date:** 2026-12-18
+**Builds on:** [2026-11-20-home-assistant-link-design.md](2026-11-20-home-assistant-link-design.md)
+
+## Intent
+
+The owner wants to type to the Shield from a Home Assistant dashboard on every keystroke, and move a pointer
+like the Shield phone app does. Typing through ADB, one key per call, was too slow. No extra box (Raspberry
+Pi, NUC) and no copy of the Shield app's protocol.
+
+## What the owner sees
+
+A keyboard and touchpad page in Home Assistant's TV pop-up (`/config/www/tv-keyboard.html`, outside this
+repo). Each keystroke replaces the text of the field focused on the TV. Swiping on the pad moves a small white
+dot on the TV; a tap taps where the dot is, two fingers scroll. The dot hides 6 seconds after the last move.
+
+## How
+
+- Commands arrive over the existing link as `glasstv_command` events, routed by `HaCommandRouter` prefix:
+  `kbd.set {text}`, `kbd.enter`, `kbd.back`, `mouse.move {dx,dy}`, `mouse.click`, `mouse.scroll {dy}`,
+  `mouse.show`, `mouse.hide`.
+- `HaInputCommands` (plain Java, tested) checks the data: text must be a string, cut at 500 characters; steps
+  must be finite numbers, rounded and clamped to ±400. Bad data is ignored and logged **without** the text,
+  which can be a password.
+- `RemoteInput` (in `HomeKeyService`, the accessibility service already enabled for the Home key and the
+  overlays) does the Android part: `ACTION_SET_TEXT` on the input-focused node, `ACTION_IME_ENTER` (Android
+  11+), the global Back action, an accessibility-overlay dot, and `dispatchGesture` taps and swipes.
+- `PointerMath` keeps the pointer on screen and centres the dot on the tap point.
+- No new service, no new network use, no new Android permission. The accessibility service config gains
+  `canPerformGestures`, a capability of that service, which Android asks the owner to grant by switching the
+  service off and on once after the update.
+
+## Limits
+
+- Fields that refuse `ACTION_SET_TEXT` (some games, custom keyboards) ignore typing.
+- Enter needs Android 11 or newer (the Shield runs 11).
+- Taps and scrolls are touch gestures: they work only in apps that take touch input. The pointer is drawn,
+  not a real mouse cursor, so apps see no hover.

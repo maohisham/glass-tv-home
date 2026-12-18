@@ -94,4 +94,13 @@ public class HaInputCommandsTest {
         assertArrayEquals(new int[] {1919, 1079}, PointerMath.move(1900, 1000, 500, 500, 1920, 1080));
         assertArrayEquals(new int[] {110, 205}, PointerMath.move(100, 200, 10, 5, 1920, 1080));
     }
+
+    @Test
+    public void pointerDotIsCentredOnTheTapPoint() {
+        // The overlay is placed by its top-left corner; the tap goes to the pointer's x, y, so the dot must be
+        // drawn half its size up and left of that point, or taps land on its corner.
+        assertEquals(952, PointerMath.dotOrigin(960, 16));
+        assertEquals(-8, PointerMath.dotOrigin(0, 16));
+        assertEquals(952, PointerMath.dotOrigin(960, 17));
+    }
 }

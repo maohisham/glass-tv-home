@@ -99,8 +99,8 @@ final class RemoteInput implements HaInputCommands.Target {
         y = p[1];
         showPointer(true);
         if (lp != null && pointer != null) {
-            lp.x = x;
-            lp.y = y;
+            lp.x = PointerMath.dotOrigin(x, lp.width);
+            lp.y = PointerMath.dotOrigin(y, lp.height);
             try { wm.updateViewLayout(pointer, lp); } catch (RuntimeException ignored) {}
         }
         main.removeCallbacks(hide);
@@ -161,8 +161,8 @@ final class RemoteInput implements HaInputCommands.Target {
             x = m.widthPixels / 2;
             y = m.heightPixels / 2;
         }
-        lp.x = x;
-        lp.y = y;
+        lp.x = PointerMath.dotOrigin(x, size);
+        lp.y = PointerMath.dotOrigin(y, size);
         try {
             wm.addView(v, lp);
             pointer = v;
