@@ -6,6 +6,8 @@ Tests first (JVM tests in `launcher/app/src/test`).
 1. **Parsing and limits in `HaInputCommands`**, behind a `Target` interface; `PointerMath.move` and
    `PointerMath.dotOrigin`. Test: `HaInputCommandsTest`.
 2. **`RemoteInput`** implements `Target` with accessibility actions, an overlay dot and `dispatchGesture`.
+   `PointerOverlay` holds the one dot window from `addView` until `removeView` (test: `PointerOverlayTest`):
+   checking `isAttachedToWindow` added a new window on every fast move, leaving stuck dots and crashing the TV.
 3. **Wiring.** Register `kbd` and `mouse` in `HomeKeyService.onServiceConnected`; hide the dot on unbind.
    `canPerformGestures="true"` in `res/xml/home_key_service.xml`.
 4. **Docs** in `docs/home-assistant.md`; **version** 4.8.0 (versionCode 15).

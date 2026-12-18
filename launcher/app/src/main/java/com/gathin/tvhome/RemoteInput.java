@@ -32,8 +32,7 @@ final class RemoteInput implements HaInputCommands.Target {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final float dp;
 
-    private View pointer;
-    private WindowManager.LayoutParams lp;
+    private final PointerOverlay<View> pointer;
     private int x = -1;
     private int y = -1;
 
@@ -45,6 +44,7 @@ final class RemoteInput implements HaInputCommands.Target {
         this.service = service;
         this.wm = wm;
         this.dp = service.getResources().getDisplayMetrics().density;
+        this.pointer = new PointerOverlay<>(new DotWindows());
     }
 
     void stop() {
@@ -97,12 +97,7 @@ final class RemoteInput implements HaInputCommands.Target {
         int[] p = PointerMath.move(x, y, dx, dy, m.widthPixels, m.heightPixels);
         x = p[0];
         y = p[1];
-        showPointer(true);
-        if (lp != null && pointer != null) {
-            lp.x = PointerMath.dotOrigin(x, lp.width);
-            lp.y = PointerMath.dotOrigin(y, lp.height);
-            try { wm.updateViewLayout(pointer, lp); } catch (RuntimeException ignored) {}
-        }
+        pointer.showAt(x, y);
         main.removeCallbacks(hide);
         main.postDelayed(hide, HIDE_AFTER_MS);
     }
@@ -132,42 +127,62 @@ final class RemoteInput implements HaInputCommands.Target {
 
     @Override
     public void showPointer(boolean show) {
+        main.removeCallbacks(hide);
         if (!show) {
-            main.removeCallbacks(hide);
-            if (pointer != null) {
-                try { wm.removeView(pointer); } catch (RuntimeException ignored) {}
-                pointer = null;
-            }
+            pointer.hide();
             return;
         }
-        if (pointer != null && pointer.isAttachedToWindow()) return;
-        int size = Math.round(POINTER_DP * dp);
-        View v = new View(service);
-        GradientDrawable dot = new GradientDrawable();
-        dot.setShape(GradientDrawable.OVAL);
-        dot.setColor(0xF2FFFFFF);
-        dot.setStroke(Math.round(2 * dp), 0xFF000000);
-        v.setBackground(dot);
-        lp = new WindowManager.LayoutParams(size, size,
-                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-                PixelFormat.TRANSLUCENT);
-        lp.gravity = Gravity.TOP | Gravity.LEFT;
         if (x < 0) {
             DisplayMetrics m = service.getResources().getDisplayMetrics();
             x = m.widthPixels / 2;
             y = m.heightPixels / 2;
         }
-        lp.x = PointerMath.dotOrigin(x, size);
-        lp.y = PointerMath.dotOrigin(y, size);
-        try {
-            wm.addView(v, lp);
-            pointer = v;
-        } catch (RuntimeException e) {
-            Log.w(TAG, "could not show the pointer: " + e.getMessage());
+        pointer.showAt(x, y);
+        main.postDelayed(hide, HIDE_AFTER_MS);
+    }
+
+    /** The pointer's window: a white dot in an accessibility overlay that never takes touches or focus. */
+    private final class DotWindows implements PointerOverlay.Windows<View> {
+        @Override
+        public View add(int px, int py) {
+            int size = Math.round(POINTER_DP * dp);
+            View v = new View(service);
+            GradientDrawable dot = new GradientDrawable();
+            dot.setShape(GradientDrawable.OVAL);
+            dot.setColor(0xF2FFFFFF);
+            dot.setStroke(Math.round(2 * dp), 0xFF000000);
+            v.setBackground(dot);
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(size, size,
+                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                            | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                    PixelFormat.TRANSLUCENT);
+            lp.gravity = Gravity.TOP | Gravity.LEFT;
+            lp.x = PointerMath.dotOrigin(px, size);
+            lp.y = PointerMath.dotOrigin(py, size);
+            try {
+                wm.addView(v, lp);
+                return v;
+            } catch (RuntimeException e) {
+                Log.w(TAG, "could not show the pointer: " + e.getMessage());
+                return null;
+            }
+        }
+
+        @Override
+        public void move(View v, int px, int py) {
+            WindowManager.LayoutParams lp = (WindowManager.LayoutParams) v.getLayoutParams();
+            if (lp == null) return;
+            lp.x = PointerMath.dotOrigin(px, lp.width);
+            lp.y = PointerMath.dotOrigin(py, lp.height);
+            try { wm.updateViewLayout(v, lp); } catch (RuntimeException ignored) {}
+        }
+
+        @Override
+        public void remove(View v) {
+            try { wm.removeView(v); } catch (RuntimeException ignored) {}
         }
     }
 
