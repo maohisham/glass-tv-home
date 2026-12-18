@@ -220,4 +220,36 @@ public class KeyboardSwitchTest {
         assertFalse(k.recover());
         assertEquals(GLASS, ime.current);
     }
+
+    @Test
+    public void recoverFixesASwitchWhoseGlassKeyboardWasReplacedByAnUpdate() {
+        // Seen on the Shield: the app was updated while the Glass TV keyboard was current, Android fell back to
+        // the system default, and the saved "previous" was left behind.
+        FakeIme ime = new FakeIme(BRIDGE);
+        FakeStore store = new FakeStore();
+        store.previous = GBOARD;
+        store.lastGood = GBOARD;
+        assertTrue(makeAvoiding(ime, store).recover());
+        assertEquals(GBOARD, ime.current);
+        assertNull(store.previous);
+    }
+
+    @Test
+    public void recoverForgetsAStaleSavedKeyboardWhenTheUserHasChosenAnother() {
+        FakeIme ime = new FakeIme("some.other/.Keyboard");
+        FakeStore store = new FakeStore();
+        store.previous = GBOARD;
+        assertFalse(makeAvoiding(ime, store).recover());
+        assertEquals("some.other/.Keyboard", ime.current);
+        assertNull(store.previous);
+    }
+
+    @Test
+    public void recoverStillLeavesASwitchWhoseGlassKeyboardIsCurrent() {
+        FakeIme ime = new FakeIme(GLASS);
+        FakeStore store = new FakeStore();
+        store.previous = GBOARD;
+        assertFalse(makeAvoiding(ime, store).recover());
+        assertEquals(GBOARD, store.previous);
+    }
 }
