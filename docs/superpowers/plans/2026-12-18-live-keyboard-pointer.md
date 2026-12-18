@@ -17,6 +17,8 @@ Tests first (JVM tests in `launcher/app/src/test`).
    accessibility focus, and logs when there is no field at all.
 3c. **Keyboard.** `ImeTyper` (test: `ImeTyperTest`) + `GlassKeyboardService` + manifest entry; `RemoteInput` tries it
    before accessibility.
-4. **Docs** in `docs/home-assistant.md`; **version** 4.9.0 (versionCode 16).
+3d. **Automatic keyboard.** `KeyboardSwitch` (test: `KeyboardSwitchTest`) + `SystemKeyboard`; `RemoteInput` engages
+   it when typing finds no field and releases on idle or an OK/Enter press (`HomeKeyService.onKeyEvent`).
+4. **Docs** in `docs/home-assistant.md`; **version** 4.10.0 (versionCode 17).
 5. **On the Shield:** `adb install -r`, switch the Home key service off and on, then try typing in a search
    field and moving, tapping and scrolling with the pointer.

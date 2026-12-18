@@ -205,13 +205,15 @@ in Accessibility settings: the pointer's taps need the **gestures** permission i
 | `mouse.show`, `mouse.hide` | not used | Shows or hides the pointer. |
 
 **Typing into apps with no text field (YouTube, Nuvio).** Those draw their own screen, so the accessibility route
-finds nothing to type into. For them, make Glass TV the TV's keyboard once: Settings → Device Preferences →
-Keyboard → Manage keyboards, switch on **Glass TV keyboard**, then choose it as the current keyboard (over adb:
-`ime enable com.gathin.tvhome/.GlassKeyboardService` and `ime set com.gathin.tvhome/.GlassKeyboardService`). It
-shows no keys; it only receives `kbd.set` and `kbd.enter` from Home Assistant and types them like a keyboard,
-into any app. The remote can't type with it, so switch back to the usual keyboard (`ime set <old keyboard>`)
-when you want to type with the remote. Without it selected, `kbd.*` still works in ordinary text fields.
-Password fields are skipped by this route.
+finds nothing to type into. For them Glass TV has a keyboard with no keys on screen, **Glass TV keyboard**. Enable
+it once (Settings → Device Preferences → Keyboard → Manage keyboards, or over adb
+`ime enable com.gathin.tvhome/.GlassKeyboardService`) and keep your usual keyboard (Gboard) as the current one.
+Then it is automatic: when `kbd.set` finds no text field to type into, Glass TV switches to its keyboard, types
+into the app, and gives your keyboard back after 45 seconds without typing from Home Assistant, or as soon as
+you press OK or Enter on the remote. A keyboard you picked by hand in the meantime is left alone. No extra
+permission: it uses the accessibility service's own keyboard switch (Android 11 or newer; both keyboards must
+be enabled). If Glass TV keyboard is already the current keyboard, nothing is switched back. Password fields
+are skipped by this route.
 
 A field that does not allow text to be set from outside (some games and custom keyboards) ignores `kbd.set`,
 and apps that draw their whole screen themselves, like YouTube on Android TV, have no field to type into.

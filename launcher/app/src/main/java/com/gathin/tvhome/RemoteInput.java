@@ -2,6 +2,7 @@ package com.gathin.tvhome;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
+import android.content.ComponentName;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
@@ -38,6 +39,27 @@ final class RemoteInput implements HaInputCommands.Target {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final float dp;
 
+    private static final long KEYBOARD_IDLE_MS = 45_000;
+    private static final long KEYBOARD_CHECK_MS = 10_000;
+    private static final long KEYBOARD_START_MS = 700;
+
+    private final KeyboardSwitch keyboard;
+    private String pendingText;
+    private final Runnable applyPending = new Runnable() {
+        @Override public void run() {
+            String t = pendingText;
+            pendingText = null;
+            if (t != null) typeNow(t);
+        }
+    };
+    private final Runnable keyboardCheck = new Runnable() {
+        @Override public void run() {
+            if (!keyboard.engaged()) return;
+            if (keyboard.idle(SystemClock.uptimeMillis())) keyboard.release();
+            else main.postDelayed(this, KEYBOARD_CHECK_MS);
+        }
+    };
+
     private final PointerOverlay<View> pointer;
     private final GestureGate gestures = new GestureGate(1000);
     private int x = -1;
@@ -52,15 +74,58 @@ final class RemoteInput implements HaInputCommands.Target {
         this.wm = wm;
         this.dp = service.getResources().getDisplayMetrics().density;
         this.pointer = new PointerOverlay<>(new DotWindows());
+        SystemKeyboard sys = new SystemKeyboard(service);
+        String glass = new ComponentName(service, GlassKeyboardService.class).flattenToShortString();
+        this.keyboard = new KeyboardSwitch(sys, sys, glass, KEYBOARD_IDLE_MS);
+        // A switch left over from before this service restarted is undone after the idle time.
+        if (keyboard.engaged()) {
+            keyboard.engage(SystemClock.uptimeMillis());
+            main.postDelayed(keyboardCheck, KEYBOARD_CHECK_MS);
+        }
+    }
+
+    /** A remote button was pressed: if we had switched keyboards for typing, give the user's keyboard back. */
+    void remoteKeyPressed() {
+        if (keyboard.engaged()) {
+            main.removeCallbacks(keyboardCheck);
+            main.removeCallbacks(applyPending);
+            pendingText = null;
+            keyboard.release();
+        }
     }
 
     void stop() {
+        main.removeCallbacks(keyboardCheck);
+        main.removeCallbacks(applyPending);
         gestures.stop();
         showPointer(false);
     }
 
     @Override
     public boolean setText(String text) {
+        if (typeNow(text)) {
+            keyboard.engage(SystemClock.uptimeMillis()); // keeps a switch we made alive; no-op otherwise
+            return true;
+        }
+        // Apps that draw their own screen (YouTube) have no text field to find: switch to the Glass TV keyboard
+        // for a while and type again once the app has started it. The latest text wins.
+        if (keyboard.engage(SystemClock.uptimeMillis())) {
+            pendingText = text;
+            main.removeCallbacks(applyPending);
+            main.postDelayed(applyPending, KEYBOARD_START_MS);
+            main.removeCallbacks(keyboardCheck);
+            main.postDelayed(keyboardCheck, KEYBOARD_CHECK_MS);
+            return true;
+        }
+        if (pendingText != null) {
+            pendingText = text;
+            return true;
+        }
+        return false;
+    }
+
+    /** Types into the Glass TV keyboard's field if it is active, else into the focused Android text field. */
+    private boolean typeNow(String text) {
         // Glass TV's own keyboard, when it is selected, reaches every app, including ones with no Android text field.
         if (ImeTyper.setText(text)) return true;
         AccessibilityNodeInfo field = focusedField();

@@ -29,7 +29,9 @@ dot on the TV; a tap taps where the dot is, two fingers scroll. The dot hides 6 
 - `PointerMath` keeps the pointer on screen and centres the dot on the tap point.
 - `GlassKeyboardService` (4.9.0) is a keyboard with no keys on screen. Selected once, it gives `kbd.set`,
   `kbd.enter` the app's real input connection (`ImeTyper`), so typing works in apps that draw their own screen.
-  Tried first by `RemoteInput`; the accessibility route stays as the fallback. Mau chose this over an ADB
+  Tried first by `RemoteInput`; the accessibility route stays as the fallback. `KeyboardSwitch` (4.10.0)
+  makes it automatic: when typing finds no field, switch to it with `SoftKeyboardController.switchToInputMethod`
+  (API 30, no permission), then give the user's keyboard back after 45 s idle or an OK/Enter press on the remote. Mau chose this over an ADB
   fallback. It is an extra service, which this repo discourages, and the remote can't type while it is selected.
 - No new network use, no new Android permission (the keyboard service is declared with the system's
   `BIND_INPUT_METHOD` permission, which only the system holds). The accessibility service config gains

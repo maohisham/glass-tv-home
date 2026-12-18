@@ -466,6 +466,11 @@ public class HomeKeyService extends AccessibilityService {
         }
 
         int keyCode = event.getKeyCode();
+        // Pressing OK or Enter on the remote means the user may want their own keyboard back.
+        if (remoteInput != null && event.getAction() == KeyEvent.ACTION_UP
+                && (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER)) {
+            remoteInput.remoteKeyPressed();
+        }
         // Back closes a Home Assistant pop-up first; with none shown it goes to the app as usual.
         if (keyCode == KeyEvent.KEYCODE_BACK && popups != null && popups.anyShown()) {
             if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) popups.hideAll();
