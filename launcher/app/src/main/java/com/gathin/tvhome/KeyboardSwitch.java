@@ -16,22 +16,34 @@ final class KeyboardSwitch {
     }
 
     interface Store {
+        /** The keyboard to give back while a switch is in force; null when none is. */
         String previous();
-        /** Remembers the user's keyboard; null forgets it. */
         void savePrevious(String id);
+        /** The user's own keyboard as last seen, kept for good (not a system keyboard that took over). */
+        String lastGood();
+        void saveLastGood(String id);
     }
 
     private final Ime ime;
     private final Store store;
     private final String glassId;
     private final long idleMs;
+    private final String[] avoid;
     private long lastUse;
 
-    KeyboardSwitch(Ime ime, Store store, String glassId, long idleMs) {
+    /** {@code avoid}: id prefixes of system keyboards that must never be remembered as the user's own. */
+    KeyboardSwitch(Ime ime, Store store, String glassId, long idleMs, String... avoid) {
         this.ime = ime;
         this.store = store;
         this.glassId = glassId;
         this.idleMs = idleMs;
+        this.avoid = avoid;
+    }
+
+    private boolean usable(String id) {
+        if (id == null || id.equals(glassId)) return false;
+        for (String a : avoid) if (id.startsWith(a)) return false;
+        return true;
     }
 
     /**
@@ -44,8 +56,12 @@ final class KeyboardSwitch {
             lastUse = nowMs;
             return false;
         }
-        if (cur == null || !ime.select(glassId)) return false;
-        store.savePrevious(cur);
+        if (cur == null) return false;
+        // Go back to the user's own keyboard, never to a system one that happens to be current right now.
+        String back = usable(cur) ? cur : store.lastGood();
+        if (!usable(back) || !ime.select(glassId)) return false;
+        if (usable(cur)) store.saveLastGood(cur);
+        store.savePrevious(back);
         lastUse = nowMs;
         return true;
     }
@@ -64,7 +80,8 @@ final class KeyboardSwitch {
     void release() {
         String prev = store.previous();
         if (prev == null) return;
-        if (glassId.equals(ime.current())) ime.select(prev);
+        if (!usable(prev)) prev = store.lastGood();
+        if (usable(prev) && glassId.equals(ime.current())) ime.select(prev);
         store.savePrevious(null);
     }
 }

@@ -74,7 +74,8 @@ final class RemoteInput implements HaInputCommands.Target {
         this.pointer = new PointerOverlay<>(new DotWindows());
         SystemKeyboard sys = new SystemKeyboard(service);
         String glass = new ComponentName(service, GlassKeyboardService.class).flattenToShortString();
-        this.keyboard = new KeyboardSwitch(sys, sys, glass, KEYBOARD_IDLE_MS);
+        this.keyboard = new KeyboardSwitch(sys, sys, glass, KEYBOARD_IDLE_MS,
+                "com.google.android.tv.remote.service/");
         // A switch left over from before this service restarted is undone after the idle time.
         if (keyboard.engaged()) {
             keyboard.engage(SystemClock.uptimeMillis());
@@ -281,7 +282,7 @@ final class RemoteInput implements HaInputCommands.Target {
         public View add(int px, int py) {
             PointerArrowView v = new PointerArrowView(service);
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                    Math.round(PointerArrowView.WIDTH_DP * dp), Math.round(PointerArrowView.HEIGHT_DP * dp),
+                    v.widthPx(), v.heightPx(),
                     WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                             | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE

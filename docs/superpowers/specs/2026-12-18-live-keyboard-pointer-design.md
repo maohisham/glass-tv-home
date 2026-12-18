@@ -13,7 +13,7 @@ Pi, NUC) and no copy of the Shield app's protocol.
 
 A keyboard and touchpad page in Home Assistant's TV pop-up (`/config/www/tv-keyboard.html`, outside this
 repo). Each keystroke replaces the text of the field focused on the TV. Swiping on the pad moves an arrow
-cursor on the TV (light and translucent with a thin dark outline, so it shows on bright and dark screens); a tap
+cursor on the TV (frosted glass like the rest of Glass TV: soft translucent fill, light rim, faint dark edge and shadow so it shows on bright and dark screens); a tap
 clicks where the arrow's tip is, two fingers scroll. It hides 6 seconds after the last move.
 
 ## How

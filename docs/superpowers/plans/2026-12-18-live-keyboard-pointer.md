@@ -5,7 +5,7 @@ Tests first (JVM tests in `launcher/app/src/test`).
 
 1. **Parsing and limits in `HaInputCommands`**, behind a `Target` interface; `PointerMath.move` and
    `PointerMath.dotOrigin`. Test: `HaInputCommandsTest`.
-2. **`RemoteInput`** implements `Target` with accessibility actions, an overlay arrow (`PointerArrowView`, tip on the tap point: `PointerMath.tipOrigin`) and `dispatchGesture`.
+2. **`RemoteInput`** implements `Target` with accessibility actions, a glass-look overlay arrow (`PointerArrowView`, tip on the tap point: `PointerMath.tipOrigin`) and `dispatchGesture`.
    `PointerOverlay` holds the one dot window from `addView` until `removeView` (test: `PointerOverlayTest`):
    checking `isAttachedToWindow` added a new window on every fast move, leaving stuck dots.
    `GestureGate` runs one tap or scroll at a time and none after the service stops (test: `GestureGateTest`):
@@ -18,7 +18,8 @@ Tests first (JVM tests in `launcher/app/src/test`).
 3c. **Keyboard.** `ImeTyper` (test: `ImeTyperTest`) + `GlassKeyboardService` + manifest entry; `RemoteInput` tries it
    before accessibility.
 3d. **Automatic keyboard.** `KeyboardSwitch` (test: `KeyboardSwitchTest`) + `SystemKeyboard`; `RemoteInput` engages
-   it when typing finds no field and releases on idle or an OK/Enter press (`HomeKeyService.onKeyEvent`).
-4. **Docs** in `docs/home-assistant.md`; **version** 4.11.0 (versionCode 18).
+   it when typing finds no field (it only ever gives back the user's own keyboard, never the TV's remote-service
+   keyboard that took over on the Shield; every switch is logged as `TvHome.Keyboard`) and releases on idle or an OK/Enter press (`HomeKeyService.onKeyEvent`).
+4. **Docs** in `docs/home-assistant.md`; **version** 4.12.0 (versionCode 19).
 5. **On the Shield:** `adb install -r`, switch the Home key service off and on, then try typing in a search
    field and moving, tapping and scrolling with the pointer.
