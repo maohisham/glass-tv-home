@@ -13,8 +13,8 @@ final class PointerMath {
                 Math.max(0, Math.min(maxY, y + dy))};
     }
 
-    /** Where to put the top-left corner of a dot {@code size} wide so that its centre is on {@code point}. */
-    static int dotOrigin(int point, int size) {
-        return point - size / 2;
+    /** Where to put a pointer window's top-left corner so that its tip, {@code tipOffset} in from it, is on {@code point}. */
+    static int tipOrigin(int point, int tipOffset) {
+        return point - tipOffset;
     }
 }

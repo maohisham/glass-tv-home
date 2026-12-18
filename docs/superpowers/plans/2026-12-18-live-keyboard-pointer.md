@@ -5,7 +5,7 @@ Tests first (JVM tests in `launcher/app/src/test`).
 
 1. **Parsing and limits in `HaInputCommands`**, behind a `Target` interface; `PointerMath.move` and
    `PointerMath.dotOrigin`. Test: `HaInputCommandsTest`.
-2. **`RemoteInput`** implements `Target` with accessibility actions, an overlay dot and `dispatchGesture`.
+2. **`RemoteInput`** implements `Target` with accessibility actions, an overlay arrow (`PointerArrowView`, tip on the tap point: `PointerMath.tipOrigin`) and `dispatchGesture`.
    `PointerOverlay` holds the one dot window from `addView` until `removeView` (test: `PointerOverlayTest`):
    checking `isAttachedToWindow` added a new window on every fast move, leaving stuck dots.
    `GestureGate` runs one tap or scroll at a time and none after the service stops (test: `GestureGateTest`):
@@ -19,6 +19,6 @@ Tests first (JVM tests in `launcher/app/src/test`).
    before accessibility.
 3d. **Automatic keyboard.** `KeyboardSwitch` (test: `KeyboardSwitchTest`) + `SystemKeyboard`; `RemoteInput` engages
    it when typing finds no field and releases on idle or an OK/Enter press (`HomeKeyService.onKeyEvent`).
-4. **Docs** in `docs/home-assistant.md`; **version** 4.10.0 (versionCode 17).
+4. **Docs** in `docs/home-assistant.md`; **version** 4.11.0 (versionCode 18).
 5. **On the Shield:** `adb install -r`, switch the Home key service off and on, then try typing in a search
    field and moving, tapping and scrolling with the pointer.

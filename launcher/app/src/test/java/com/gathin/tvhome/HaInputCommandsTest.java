@@ -96,11 +96,11 @@ public class HaInputCommandsTest {
     }
 
     @Test
-    public void pointerDotIsCentredOnTheTapPoint() {
-        // The overlay is placed by its top-left corner; the tap goes to the pointer's x, y, so the dot must be
-        // drawn half its size up and left of that point, or taps land on its corner.
-        assertEquals(952, PointerMath.dotOrigin(960, 16));
-        assertEquals(-8, PointerMath.dotOrigin(0, 16));
-        assertEquals(952, PointerMath.dotOrigin(960, 17));
+    public void arrowTipIsOnTheTapPoint() {
+        // The arrow's tip is its top-left corner (inset by half the outline), so the window goes there, not
+        // centred on the point: a tap lands where the tip points.
+        assertEquals(958, PointerMath.tipOrigin(960, 2));
+        assertEquals(-2, PointerMath.tipOrigin(0, 2));
+        assertEquals(960, PointerMath.tipOrigin(960, 0));
     }
 }

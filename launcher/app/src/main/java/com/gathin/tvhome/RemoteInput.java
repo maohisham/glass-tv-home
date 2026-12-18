@@ -6,7 +6,6 @@ import android.content.ComponentName;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -32,7 +31,6 @@ import java.util.List;
 final class RemoteInput implements HaInputCommands.Target {
     private static final String TAG = "TvHome.RemoteInput";
     private static final long HIDE_AFTER_MS = 6000;
-    private static final int POINTER_DP = 16;
 
     private final AccessibilityService service;
     private final WindowManager wm;
@@ -277,18 +275,13 @@ final class RemoteInput implements HaInputCommands.Target {
         }
     }
 
-    /** The pointer's window: a white dot in an accessibility overlay that never takes touches or focus. */
+    /** The pointer's window: an arrow in an accessibility overlay that never takes touches or focus. */
     private final class DotWindows implements PointerOverlay.Windows<View> {
         @Override
         public View add(int px, int py) {
-            int size = Math.round(POINTER_DP * dp);
-            View v = new View(service);
-            GradientDrawable dot = new GradientDrawable();
-            dot.setShape(GradientDrawable.OVAL);
-            dot.setColor(0xF2FFFFFF);
-            dot.setStroke(Math.round(2 * dp), 0xFF000000);
-            v.setBackground(dot);
-            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(size, size,
+            PointerArrowView v = new PointerArrowView(service);
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                    Math.round(PointerArrowView.WIDTH_DP * dp), Math.round(PointerArrowView.HEIGHT_DP * dp),
                     WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                             | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
@@ -296,8 +289,8 @@ final class RemoteInput implements HaInputCommands.Target {
                             | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                     PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.TOP | Gravity.LEFT;
-            lp.x = PointerMath.dotOrigin(px, size);
-            lp.y = PointerMath.dotOrigin(py, size);
+            lp.x = PointerMath.tipOrigin(px, v.tipInset());
+            lp.y = PointerMath.tipOrigin(py, v.tipInset());
             try {
                 wm.addView(v, lp);
                 return v;
@@ -311,8 +304,9 @@ final class RemoteInput implements HaInputCommands.Target {
         public void move(View v, int px, int py) {
             WindowManager.LayoutParams lp = (WindowManager.LayoutParams) v.getLayoutParams();
             if (lp == null) return;
-            lp.x = PointerMath.dotOrigin(px, lp.width);
-            lp.y = PointerMath.dotOrigin(py, lp.height);
+            int inset = ((PointerArrowView) v).tipInset();
+            lp.x = PointerMath.tipOrigin(px, inset);
+            lp.y = PointerMath.tipOrigin(py, inset);
             try { wm.updateViewLayout(v, lp); } catch (RuntimeException ignored) {}
         }
 

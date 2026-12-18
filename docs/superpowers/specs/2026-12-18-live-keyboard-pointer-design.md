@@ -12,8 +12,9 @@ Pi, NUC) and no copy of the Shield app's protocol.
 ## What the owner sees
 
 A keyboard and touchpad page in Home Assistant's TV pop-up (`/config/www/tv-keyboard.html`, outside this
-repo). Each keystroke replaces the text of the field focused on the TV. Swiping on the pad moves a small white
-dot on the TV; a tap taps where the dot is, two fingers scroll. The dot hides 6 seconds after the last move.
+repo). Each keystroke replaces the text of the field focused on the TV. Swiping on the pad moves an arrow
+cursor on the TV (light and translucent with a thin dark outline, so it shows on bright and dark screens); a tap
+clicks where the arrow's tip is, two fingers scroll. It hides 6 seconds after the last move.
 
 ## How
 
@@ -25,8 +26,8 @@ dot on the TV; a tap taps where the dot is, two fingers scroll. The dot hides 6 
   which can be a password.
 - `RemoteInput` (in `HomeKeyService`, the accessibility service already enabled for the Home key and the
   overlays) does the Android part: `ACTION_SET_TEXT` on the input-focused node, `ACTION_IME_ENTER` (Android
-  11+), the global Back action, an accessibility-overlay dot, and `dispatchGesture` taps and swipes.
-- `PointerMath` keeps the pointer on screen and centres the dot on the tap point.
+  11+), the global Back action, an accessibility-overlay arrow (`PointerArrowView`), and `dispatchGesture` taps and swipes.
+- `PointerMath` keeps the pointer on screen and puts the arrow's tip, not its centre, on the tap point.
 - `GlassKeyboardService` (4.9.0) is a keyboard with no keys on screen. Selected once, it gives `kbd.set`,
   `kbd.enter` the app's real input connection (`ImeTyper`), so typing works in apps that draw their own screen.
   Tried first by `RemoteInput`; the accessibility route stays as the fallback. `KeyboardSwitch` (4.10.0)
