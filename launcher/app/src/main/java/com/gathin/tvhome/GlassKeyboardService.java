@@ -31,6 +31,22 @@ public class GlassKeyboardService extends InputMethodService {
         }
 
         @Override
+        public boolean deleteBack(int count) {
+            InputConnection ic = getCurrentInputConnection();
+            if (ic == null) return false;
+            // Backspace key presses work where deleteSurroundingText is ignored (apps that draw their own screen).
+            boolean ok = true;
+            for (int i = 0; i < count && ok; i++) ok = key(ic, KeyEvent.KEYCODE_DEL);
+            return ok;
+        }
+
+        @Override
+        public boolean commit(String text) {
+            InputConnection ic = getCurrentInputConnection();
+            return ic != null && ic.commitText(text, 1);
+        }
+
+        @Override
         public boolean enter() {
             InputConnection ic = getCurrentInputConnection();
             if (ic == null) return false;
