@@ -51,6 +51,7 @@ public class HomeKeyService extends AccessibilityService {
     private boolean overlayShown = false;
     private HaPopups popups;
     private ClockOverlay clock;
+    private RemoteInput remoteInput;
     /** Glass TV's home screen is resumed; set by MainActivity, kept static so it holds before the service connects. */
     private static volatile boolean homeInFront;
 
@@ -94,6 +95,11 @@ public class HomeKeyService extends AccessibilityService {
         HaPopupCommands popupCommands = new HaPopupCommands(HaLink.get()::baseUrl, popups, w -> Log.w(TAG, w));
         HaLink.get().router().register("notify", popupCommands);
         HaLink.get().router().register("camera", popupCommands);
+        // Live typing and a pointer from the Home Assistant dashboard (kbd.* and mouse.* commands).
+        remoteInput = new RemoteInput(this, windowManager);
+        HaInputCommands inputCommands = new HaInputCommands(remoteInput, w -> Log.w(TAG, w));
+        HaLink.get().router().register("kbd", inputCommands);
+        HaLink.get().router().register("mouse", inputCommands);
         HaLink.get().start(this);
         // The small clock over other apps (ClockOverlay); hidden while the home screen is in front.
         clock = new ClockOverlay(this, windowManager);
@@ -110,6 +116,7 @@ public class HomeKeyService extends AccessibilityService {
         HaLink.get().stop();
         if (popups != null) popups.hideAll();
         if (clock != null) clock.stop();
+        if (remoteInput != null) remoteInput.stop();
         SleepTimer.get().setExpiryHandler(null);
         hideTimerOverlay();
         if (instance == this) instance = null;
