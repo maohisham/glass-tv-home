@@ -76,7 +76,9 @@ final class RemoteInput implements HaInputCommands.Target {
         SystemKeyboard sys = new SystemKeyboard(service);
         String glass = new ComponentName(service, GlassKeyboardService.class).flattenToShortString();
         this.keyboard = new KeyboardSwitch(sys, sys, glass, KEYBOARD_IDLE_MS,
-                "com.google.android.tv.remote.service/");
+                "com.google.android.tv.remote.service/", "com.nvidia.shield.remote.server/",
+                "com.google.android.katniss/");
+        keyboard.recover();
         // A switch left over from before this service restarted is undone after the idle time.
         if (keyboard.engaged()) {
             keyboard.engage(SystemClock.uptimeMillis());

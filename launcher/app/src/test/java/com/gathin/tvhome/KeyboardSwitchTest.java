@@ -159,4 +159,65 @@ public class KeyboardSwitchTest {
         assertEquals(GBOARD, ime.current);
         assertNull(store.previous);
     }
+
+    static final String NVIDIA = "com.nvidia.shield.remote.server/com.nvidia.beyonder.services.inputmethodmonitor.BeyonderIME";
+
+    private static KeyboardSwitch makeAvoiding(FakeIme ime, FakeStore store) {
+        return new KeyboardSwitch(ime, store, GLASS, 60_000, "com.google.android.tv.remote.service/",
+                "com.nvidia.shield.remote.server/");
+    }
+
+    @Test
+    public void theNvidiaRemoteKeyboardIsNotRememberedAsTheUsersKeyboard() {
+        // Seen on the Shield: Glass TV took the NVIDIA remote's keyboard for the user's own.
+        FakeIme ime = new FakeIme(NVIDIA);
+        FakeStore store = new FakeStore();
+        store.lastGood = GBOARD;
+        KeyboardSwitch k = makeAvoiding(ime, store);
+        k.engage(0);
+        assertEquals(GBOARD, store.previous);
+        assertEquals(GBOARD, store.lastGood);
+    }
+
+    @Test
+    public void aLastGoodThatIsASystemKeyboardIsTreatedAsUnknown() {
+        FakeIme ime = new FakeIme(BRIDGE);
+        FakeStore store = new FakeStore();
+        store.lastGood = NVIDIA; // saved by an older version
+        assertFalse(makeAvoiding(ime, store).engage(0));
+        assertEquals(BRIDGE, ime.current);
+    }
+
+    @Test
+    public void recoverPutsTheUsersKeyboardBackWhenAGlassOrSystemKeyboardIsLeftOver() {
+        FakeStore store = new FakeStore();
+        store.lastGood = GBOARD;
+        for (String left : new String[] {GLASS, BRIDGE, NVIDIA}) {
+            FakeIme ime = new FakeIme(left);
+            assertTrue(makeAvoiding(ime, store).recover());
+            assertEquals(GBOARD, ime.current);
+        }
+    }
+
+    @Test
+    public void recoverLeavesAKeyboardTheUserChoseAndDoesNothingWithoutAKnownOne() {
+        FakeStore store = new FakeStore();
+        store.lastGood = GBOARD;
+        FakeIme chosen = new FakeIme("some.other/.Keyboard");
+        assertFalse(makeAvoiding(chosen, store).recover());
+        assertEquals("some.other/.Keyboard", chosen.current);
+        FakeIme leftOver = new FakeIme(GLASS);
+        assertFalse(makeAvoiding(leftOver, new FakeStore()).recover());
+        assertEquals(GLASS, leftOver.current);
+    }
+
+    @Test
+    public void recoverDoesNotTouchASwitchThatIsInForce() {
+        FakeIme ime = new FakeIme(GBOARD);
+        FakeStore store = new FakeStore();
+        KeyboardSwitch k = makeAvoiding(ime, store);
+        k.engage(0); // Glass TV keyboard is current on purpose; release will undo it
+        assertFalse(k.recover());
+        assertEquals(GLASS, ime.current);
+    }
 }

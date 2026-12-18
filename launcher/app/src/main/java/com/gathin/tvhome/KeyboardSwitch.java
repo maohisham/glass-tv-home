@@ -66,6 +66,19 @@ final class KeyboardSwitch {
         return true;
     }
 
+    /**
+     * For when the service starts: if the Glass TV keyboard or a system one is left current (an update replaced
+     * the app while it was in use, or the TV's remote service took over) and the user's own keyboard is known,
+     * put it back. A keyboard the user chose is left alone. True when it switched.
+     */
+    boolean recover() {
+        if (store.previous() != null) return false; // a switch of ours is still in force; release undoes it
+        String cur = ime.current();
+        String good = store.lastGood();
+        if (cur == null || usable(cur) || !usable(good)) return false;
+        return ime.select(good);
+    }
+
     /** True while a switch made by this class is waiting to be undone. */
     boolean engaged() {
         return store.previous() != null && glassId.equals(ime.current());
