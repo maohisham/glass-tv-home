@@ -60,6 +60,7 @@ final class RemoteInput implements HaInputCommands.Target {
 
     private final PointerOverlay<View> pointer;
     private final GestureGate gestures = new GestureGate(1000);
+    private final ScrollAccumulator scrolls = new ScrollAccumulator(70, 400);
     private int x = -1;
     private int y = -1;
 
@@ -207,8 +208,11 @@ final class RemoteInput implements HaInputCommands.Target {
     }
 
     @Override
-    public void scroll(int dy) {
-        if (x < 0 || dy == 0) return;
+    public void scroll(int step) {
+        if (x < 0 || step == 0) return;
+        // Small steps are added up: a swipe shorter than the touch slop would be a tap, not a scroll.
+        int dy = scrolls.add(step, SystemClock.uptimeMillis());
+        if (dy == 0) return;
         DisplayMetrics m = service.getResources().getDisplayMetrics();
         // The finger moves the opposite way to the content: swiping up scrolls down.
         int endY = Math.max(0, Math.min(m.heightPixels - 1, y - dy));
