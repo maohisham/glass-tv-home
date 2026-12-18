@@ -30,6 +30,12 @@ final class HaLink {
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final HaCommandRouter router = new HaCommandRouter();
+    // Delays of live typing and pointer commands, logged as one line every few seconds while they are in use.
+    private final LatencyStats latency = new LatencyStats();
+    private long latencyQueue;
+    private long lastLiveNs;
+    private long pingSentNs;
+    private long lastPingRttNs;
 
     private Context ctx;
     private boolean started;
@@ -195,11 +201,31 @@ final class HaLink {
         @Override public void onOpen() { /* wait for auth_required */ }
 
         @Override public void onText(String text) {
-            main.post(() -> { if (client == ws) handle(text); });
+            long t0 = System.nanoTime();
+            main.post(() -> {
+                if (client != ws) return;
+                // How long the message waited for the main thread (pointer and typing lag shows up here).
+                latencyQueue = System.nanoTime() - t0;
+                handle(text);
+            });
         }
 
         @Override public void onClosed(Exception reason) {
             main.post(() -> { if (client == ws) onDisconnected(reason); });
+        }
+    }
+
+    /** Records the delays of one pointer or typing command: queue wait, handling time, gap since the last one. */
+    private void noteLive(long queueNs, long handleNs) {
+        long now = System.nanoTime();
+        latency.record("queue", queueNs);
+        latency.record("handle", handleNs);
+        if (lastLiveNs != 0 && now - lastLiveNs < 1_000_000_000L) latency.record("gap", now - lastLiveNs);
+        lastLiveNs = now;
+        if (latency.due(now / 1_000_000L, 5000)) {
+            // The TV <-> Home Assistant round trip, from the last keep-alive ping, for comparison.
+            if (lastPingRttNs > 0) latency.record("ha-ping", lastPingRttNs);
+            Log.i("TvHome.Latency", latency.summary());
         }
     }
 
@@ -233,6 +259,9 @@ final class HaLink {
                 if (c != null) c.close();
                 break;
             case COMMAND:
+                long h0 = System.nanoTime();
+                boolean live = in.command != null && (in.command.name.startsWith("mouse.")
+                        || in.command.name.startsWith("kbd."));
                 if (!router.dispatch(in.command, device)) {
                     if (!HaCommandRouter.addressedTo(in.command, device)) {
                         Log.w(TAG, "ignored " + in.command.name + ": it is for device \"" + in.command.device
@@ -241,6 +270,7 @@ final class HaLink {
                         Log.w(TAG, "ignored " + in.command.name + ": no handler for it");
                     }
                 }
+                if (live) noteLive(latencyQueue, System.nanoTime() - h0);
                 break;
             case TEMPLATE:
                 if (in.id == speakerSub) setSpeaker(HaSpeaker.State.from(in.result));
@@ -263,6 +293,7 @@ final class HaLink {
                 }
                 break;
             case PONG:
+                if (awaitingPong) lastPingRttNs = System.nanoTime() - pingSentNs;
                 awaitingPong = false;
                 break;
             default:
@@ -293,6 +324,7 @@ final class HaLink {
             return;
         }
         awaitingPong = true;
+        pingSentNs = System.nanoTime();
         client.send(HaMessages.ping(nextId++));
         main.postDelayed(pingTick, PING_MS);
     }
