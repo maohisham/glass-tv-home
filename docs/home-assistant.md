@@ -187,6 +187,38 @@ updates when a media player changes), and the buttons call `media_player.media_p
 HA address; a picture on another site (a streaming service's art) is not fetched, so the token never leaves
 your HA. A radio stream whose title is only its address shows as *Radio stream*.
 
+## Type and point from Home Assistant
+
+Home Assistant can type into the field that is focused on the TV, one keystroke at a time, and move a small
+pointer you can tap and scroll with. It uses the same `glasstv_command` event, so the link above must be on.
+The Home key service must be switched on, and after updating the launcher, switch the service off and on once
+in Accessibility settings: the pointer's taps need the **gestures** permission it now asks for.
+
+| `command` | Data | What happens |
+| --- | --- | --- |
+| `kbd.set` | `text` | Replaces the whole text of the focused field with `text` (up to 500 characters) and puts the cursor at the end. Send the full text every time, so a dropped message fixes itself. |
+| `kbd.enter` | not used | Presses the keyboard's action key (Enter, Search or Go) in the focused field. Android 11 or newer. |
+| `kbd.back` | not used | The remote's Back button. |
+| `mouse.move` | `dx`, `dy` | Moves the pointer by that many pixels (up to 400 each), keeping it on screen. It appears on the first move and hides itself after 6 seconds. |
+| `mouse.click` | not used | Clicks the item under the pointer; where there is none it can click, taps there instead. |
+| `mouse.scroll` | `dy` | Swipes at the pointer so the content scrolls by about `dy` pixels (positive: down). |
+| `mouse.show`, `mouse.hide` | not used | Shows or hides the pointer. |
+
+**Typing into apps with no text field (YouTube, Nuvio).** Those draw their own screen, so the accessibility route
+finds nothing to type into. For them Glass TV has a keyboard with no keys on screen, **Glass TV keyboard**. Enable
+it once (Settings → Device Preferences → Keyboard → Manage keyboards, or over adb
+`ime enable com.gathin.tvhome/.GlassKeyboardService`) and keep your usual keyboard (Gboard) as the current one.
+Then it is automatic: when `kbd.set` finds no text field to type into, Glass TV switches to its keyboard, types
+into the app, and gives your keyboard back after 45 seconds without typing from Home Assistant, or as soon as
+you press OK or Enter on the remote. A keyboard you picked by hand in the meantime is left alone. No extra
+permission: it uses the accessibility service's own keyboard switch (Android 11 or newer; both keyboards must
+be enabled). If Glass TV keyboard is already the current keyboard, nothing is switched back. Password fields
+are skipped by this route.
+
+A field that does not allow text to be set from outside (some games and custom keyboards) ignores `kbd.set`,
+and apps that draw their whole screen themselves, like YouTube on Android TV, have no field to type into.
+Clicks reach apps that expose their items to accessibility or take touch input; scrolls need touch input. Typed text is never written to the log.
+
 ## State: the TV to Home Assistant
 
 The TV fires the event `glasstv_state` when it connects, whenever the timer starts, changes, is cancelled or
