@@ -61,6 +61,8 @@ final class RemoteInput implements HaInputCommands.Target {
 
     @Override
     public boolean setText(String text) {
+        // Glass TV's own keyboard, when it is selected, reaches every app, including ones with no Android text field.
+        if (ImeTyper.setText(text)) return true;
         AccessibilityNodeInfo field = focusedField();
         if (field == null) {
             Log.w(TAG, "no focused text field (apps that draw their own keyboard, like YouTube, have none)");
@@ -83,6 +85,7 @@ final class RemoteInput implements HaInputCommands.Target {
 
     @Override
     public boolean enter() {
+        if (ImeTyper.enter()) return true;
         if (Build.VERSION.SDK_INT < 30) return false;
         AccessibilityNodeInfo field = focusedField();
         if (field == null) {

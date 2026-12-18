@@ -135,6 +135,22 @@
                 android:resource="@xml/home_key_service" />
         </service>
 
+        <!-- A keyboard with no keys on screen: it only receives text typed from Home Assistant (kbd.* commands),
+             so typing reaches apps that draw their own screen, like YouTube. Pick it once in Settings →
+             Device Preferences → Keyboard; see docs/home-assistant.md. -->
+        <service
+            android:name=".GlassKeyboardService"
+            android:label="@string/glass_keyboard_name"
+            android:exported="true"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/glass_keyboard" />
+        </service>
+
         <!-- Screensaver: pick it in Settings, or `settings put secure screensaver_components
              com.gathin.tvhome/.ClockDream` over adb. -->
         <service

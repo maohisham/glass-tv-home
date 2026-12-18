@@ -27,7 +27,12 @@ dot on the TV; a tap taps where the dot is, two fingers scroll. The dot hides 6 
   overlays) does the Android part: `ACTION_SET_TEXT` on the input-focused node, `ACTION_IME_ENTER` (Android
   11+), the global Back action, an accessibility-overlay dot, and `dispatchGesture` taps and swipes.
 - `PointerMath` keeps the pointer on screen and centres the dot on the tap point.
-- No new service, no new network use, no new Android permission. The accessibility service config gains
+- `GlassKeyboardService` (4.9.0) is a keyboard with no keys on screen. Selected once, it gives `kbd.set`,
+  `kbd.enter` the app's real input connection (`ImeTyper`), so typing works in apps that draw their own screen.
+  Tried first by `RemoteInput`; the accessibility route stays as the fallback. Mau chose this over an ADB
+  fallback. It is an extra service, which this repo discourages, and the remote can't type while it is selected.
+- No new network use, no new Android permission (the keyboard service is declared with the system's
+  `BIND_INPUT_METHOD` permission, which only the system holds). The accessibility service config gains
   `canPerformGestures`, a capability of that service, which Android asks the owner to grant by switching the
   service off and on once after the update.
 

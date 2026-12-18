@@ -204,6 +204,15 @@ in Accessibility settings: the pointer's taps need the **gestures** permission i
 | `mouse.scroll` | `dy` | Swipes at the pointer so the content scrolls by about `dy` pixels (positive: down). |
 | `mouse.show`, `mouse.hide` | not used | Shows or hides the pointer. |
 
+**Typing into apps with no text field (YouTube, Nuvio).** Those draw their own screen, so the accessibility route
+finds nothing to type into. For them, make Glass TV the TV's keyboard once: Settings → Device Preferences →
+Keyboard → Manage keyboards, switch on **Glass TV keyboard**, then choose it as the current keyboard (over adb:
+`ime enable com.gathin.tvhome/.GlassKeyboardService` and `ime set com.gathin.tvhome/.GlassKeyboardService`). It
+shows no keys; it only receives `kbd.set` and `kbd.enter` from Home Assistant and types them like a keyboard,
+into any app. The remote can't type with it, so switch back to the usual keyboard (`ime set <old keyboard>`)
+when you want to type with the remote. Without it selected, `kbd.*` still works in ordinary text fields.
+Password fields are skipped by this route.
+
 A field that does not allow text to be set from outside (some games and custom keyboards) ignores `kbd.set`,
 and apps that draw their whole screen themselves, like YouTube on Android TV, have no field to type into.
 Clicks reach apps that expose their items to accessibility or take touch input; scrolls need touch input. Typed text is never written to the log.
