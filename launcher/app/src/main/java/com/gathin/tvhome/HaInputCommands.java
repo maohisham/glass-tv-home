@@ -28,6 +28,16 @@ final class HaInputCommands implements HaCommandRouter.Handler {
         /** Swipes at the pointer so the content under it scrolls by about this many pixels (positive: down). */
         void scroll(int dy);
         void showPointer(boolean show);
+        /** Presses and holds a finger at the pointer (the start of a drag). */
+        void dragStart();
+        /** Moves the pointer and, if a finger is down, drags it along. */
+        void dragBy(int dx, int dy);
+        /** Lifts the finger. Without any move since the press this is a long press. */
+        void dragEnd();
+        /** Presses at the pointer for about 0.7 s. */
+        void longTap();
+        /** Two quick taps at the pointer. */
+        void doubleTap();
     }
 
     /** Receives a log line with no typed text in it. */
@@ -84,6 +94,28 @@ final class HaInputCommands implements HaCommandRouter.Handler {
                 target.scroll(dy);
                 break;
             }
+            case "mouse.down":
+                target.dragStart();
+                break;
+            case "mouse.drag": {
+                Integer dx = step(d.opt("dx"));
+                Integer dy = step(d.opt("dy"));
+                if (dx == null || dy == null) {
+                    warn.warn("mouse.drag ignored: dx and dy must be numbers");
+                    return;
+                }
+                target.dragBy(dx, dy);
+                break;
+            }
+            case "mouse.up":
+                target.dragEnd();
+                break;
+            case "mouse.longclick":
+                target.longTap();
+                break;
+            case "mouse.doubleclick":
+                target.doubleTap();
+                break;
             case "mouse.show":
                 target.showPointer(true);
                 break;

@@ -30,9 +30,11 @@ final class PointerArrowView extends View {
     private final float dp;
     private final float inset;
 
-    PointerArrowView(Context ctx) {
+    PointerArrowView(Context ctx, PointerSettings settings) {
         super(ctx);
-        dp = ctx.getResources().getDisplayMetrics().density;
+        // Size scales the whole arrow; opacity fades all of it, shadow included.
+        dp = ctx.getResources().getDisplayMetrics().density * settings.size / 100f;
+        setAlpha(settings.opacity / 100f);
         float pad = PAD_DP * dp;
         float rimW = RIM_DP * dp;
         inset = pad + rimW / 2f;

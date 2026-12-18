@@ -100,6 +100,16 @@ public class LauncherSettingsActivity extends Activity {
         // ── Home Assistant ─────────────────────────────────────────────────
         addHaSection(content);
 
+        // ── Pointer (the touchpad in Home Assistant) ───────────────────────
+        addSection(content, "Pointer");
+        PointerSettings ps = PointerSettings.from(Config.read(new File(cfgDir, Config.FILE_NAME)));
+        addSeekBar(content, "Pointer speed (%)", ps.speed, PointerSettings.SPEED_MIN, PointerSettings.SPEED_MAX,
+                v -> { Config.save(cfgDir, PointerSettings.KEY_SPEED, v); HomeKeyService.pointerSettingsChanged(); });
+        addSeekBar(content, "Pointer size (%)", ps.size, PointerSettings.SIZE_MIN, PointerSettings.SIZE_MAX,
+                v -> { Config.save(cfgDir, PointerSettings.KEY_SIZE, v); HomeKeyService.pointerSettingsChanged(); });
+        addSeekBar(content, "Pointer opacity (%)", ps.opacity, PointerSettings.OPACITY_MIN, PointerSettings.OPACITY_MAX,
+                v -> { Config.save(cfgDir, PointerSettings.KEY_OPACITY, v); HomeKeyService.pointerSettingsChanged(); });
+
         // ── Widgets ────────────────────────────────────────────────────────
         addSection(content, "Widgets");
         addToggle(content, "Clock",

@@ -21,6 +21,11 @@ public class HaInputCommandsTest {
         @Override public void tap() { calls.add("tap"); }
         @Override public void scroll(int dy) { calls.add("scroll:" + dy); }
         @Override public void showPointer(boolean show) { calls.add("show:" + show); }
+        @Override public void dragStart() { calls.add("down"); }
+        @Override public void dragBy(int dx, int dy) { calls.add("drag:" + dx + "," + dy); }
+        @Override public void dragEnd() { calls.add("up"); }
+        @Override public void longTap() { calls.add("long"); }
+        @Override public void doubleTap() { calls.add("double"); }
     }, warnings::add);
 
     private void send(String name, String json) throws JSONException {
@@ -112,5 +117,30 @@ public class HaInputCommandsTest {
         assertArrayEquals(new int[] {100, 0}, PointerMath.swipe(30, 100, 1080));      // near the top: starts lower
         assertArrayEquals(new int[] {979, 1079}, PointerMath.swipe(1050, -100, 1080)); // near the bottom: starts higher
         assertArrayEquals(new int[] {1079, 0}, PointerMath.swipe(500, 5000, 1080));   // longer than the screen: capped
+    }
+
+    @Test public void dragCommandsReachTheTarget() throws Exception {
+        send("mouse.down", null);
+        send("mouse.drag", "{\"dx\":12.4,\"dy\":-3}");
+        send("mouse.up", null);
+        assertEquals(java.util.Arrays.asList("down", "drag:12,-3", "up"), calls);
+    }
+
+    @Test public void dragStepsAreClamped() throws Exception {
+        send("mouse.drag", "{\"dx\":99999,\"dy\":-99999}");
+        assertEquals(java.util.Arrays.asList("drag:400,-400"), calls);
+    }
+
+    @Test public void badDragDataIsIgnored() throws Exception {
+        send("mouse.drag", "{\"dx\":\"a\",\"dy\":1}");
+        send("mouse.drag", "{}");
+        assertTrue(calls.isEmpty());
+        assertEquals(2, warnings.size());
+    }
+
+    @Test public void longAndDoubleClick() throws Exception {
+        send("mouse.longclick", null);
+        send("mouse.doubleclick", null);
+        assertEquals(java.util.Arrays.asList("long", "double"), calls);
     }
 }
