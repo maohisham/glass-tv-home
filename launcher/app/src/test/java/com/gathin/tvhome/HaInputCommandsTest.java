@@ -103,4 +103,14 @@ public class HaInputCommandsTest {
         assertEquals(-2, PointerMath.tipOrigin(0, 2));
         assertEquals(960, PointerMath.tipOrigin(960, 0));
     }
+
+    @Test
+    public void swipeKeepsItsLengthNearTheScreenEdge() {
+        // A swipe cut short at the screen edge is shorter than the touch slop and becomes a tap, so the
+        // start moves back instead. Positive dy: the finger moves up (content scrolls down).
+        assertArrayEquals(new int[] {500, 400}, PointerMath.swipe(500, 100, 1080));  // room: starts at the pointer
+        assertArrayEquals(new int[] {100, 0}, PointerMath.swipe(30, 100, 1080));      // near the top: starts lower
+        assertArrayEquals(new int[] {979, 1079}, PointerMath.swipe(1050, -100, 1080)); // near the bottom: starts higher
+        assertArrayEquals(new int[] {1079, 0}, PointerMath.swipe(500, 5000, 1080));   // longer than the screen: capped
+    }
 }
