@@ -9,6 +9,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.Gravity;
@@ -33,6 +34,7 @@ final class RemoteInput implements HaInputCommands.Target {
     private final float dp;
 
     private final PointerOverlay<View> pointer;
+    private final GestureGate gestures = new GestureGate(1000);
     private int x = -1;
     private int y = -1;
 
@@ -48,6 +50,7 @@ final class RemoteInput implements HaInputCommands.Target {
     }
 
     void stop() {
+        gestures.stop();
         showPointer(false);
     }
 
@@ -122,7 +125,7 @@ final class RemoteInput implements HaInputCommands.Target {
         Path p = new Path();
         p.moveTo(x, y);
         p.lineTo(x, endY);
-        gesture(p, 150);
+        gesture(p, 100);
     }
 
     @Override
@@ -187,9 +190,23 @@ final class RemoteInput implements HaInputCommands.Target {
     }
 
     private void gesture(Path path, long durationMs) {
+        if (!gestures.tryStart(SystemClock.uptimeMillis())) return;
         GestureDescription g = new GestureDescription.Builder()
                 .addStroke(new GestureDescription.StrokeDescription(path, 0, durationMs))
                 .build();
-        if (!service.dispatchGesture(g, null, null)) Log.w(TAG, "the gesture was not accepted");
+        AccessibilityService.GestureResultCallback done = new AccessibilityService.GestureResultCallback() {
+            @Override public void onCompleted(GestureDescription d) { gestures.finished(); }
+            @Override public void onCancelled(GestureDescription d) { gestures.finished(); }
+        };
+        boolean ok;
+        try {
+            ok = service.dispatchGesture(g, done, main);
+        } catch (RuntimeException e) {
+            ok = false;
+        }
+        if (!ok) {
+            gestures.finished();
+            Log.w(TAG, "the gesture was not accepted");
+        }
     }
 }

@@ -37,3 +37,7 @@ dot on the TV; a tap taps where the dot is, two fingers scroll. The dot hides 6 
 - Enter needs Android 11 or newer (the Shield runs 11).
 - Taps and scrolls are touch gestures: they work only in apps that take touch input. The pointer is drawn,
   not a real mouse cursor, so apps see no hover.
+- On Android 11, if the accessibility service is cut off while a gesture is running (for example by
+  `uiautomator`, switching the service off, or an update), the system process can crash and restart
+  (`MotionEventInjector.notifyService`, an Android bug). Gestures are kept short and never stacked to make this
+  rare; don't run `uiautomator` on the TV while using the pointer.
