@@ -216,10 +216,14 @@ final class HaLink {
     }
 
     /** Records the delays of one pointer or typing command: queue wait, handling time, gap since the last one. */
-    private void noteLive(long queueNs, long handleNs) {
+    private void noteLive(long queueNs, long handleNs, long sentAtMs) {
         long now = System.nanoTime();
         latency.record("queue", queueNs);
         latency.record("handle", handleNs);
+        // How old the command is when the TV has acted on it: the touchpad page stamps it with the phone's clock,
+        // so this includes the phone's, Home Assistant's and Wi-Fi's share (clocks can differ by a few tens of ms).
+        long age = System.currentTimeMillis() - sentAtMs;
+        if (sentAtMs > 0 && age >= -1000 && age < 60_000) latency.record("age", Math.max(0, age) * 1_000_000L);
         if (lastLiveNs != 0 && now - lastLiveNs < 1_000_000_000L) latency.record("gap", now - lastLiveNs);
         lastLiveNs = now;
         if (latency.due(now / 1_000_000L, 5000)) {
@@ -270,7 +274,7 @@ final class HaLink {
                         Log.w(TAG, "ignored " + in.command.name + ": no handler for it");
                     }
                 }
-                if (live) noteLive(latencyQueue, System.nanoTime() - h0);
+                if (live) noteLive(latencyQueue, System.nanoTime() - h0, in.command.data.optLong("ts", 0));
                 break;
             case TEMPLATE:
                 if (in.id == speakerSub) setSpeaker(HaSpeaker.State.from(in.result));

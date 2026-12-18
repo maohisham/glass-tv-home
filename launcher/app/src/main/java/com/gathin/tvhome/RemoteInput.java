@@ -13,6 +13,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.util.DisplayMetrics;
 import android.util.Log;
+import android.view.Choreographer;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -57,6 +58,29 @@ final class RemoteInput implements HaInputCommands.Target {
             else main.postDelayed(this, KEYBOARD_CHECK_MS);
         }
     };
+
+    // The arrow glides to where Home Assistant put it, redrawn at most once per screen frame.
+    private final PointerSmoother smoother = new PointerSmoother(30);
+    private boolean frameScheduled;
+    private long lastFrameNs;
+    private final Choreographer.FrameCallback frame = new Choreographer.FrameCallback() {
+        @Override public void doFrame(long frameTimeNanos) {
+            frameScheduled = false;
+            if (!pointer.isShown()) return;
+            double dt = lastFrameNs == 0 ? 16 : (frameTimeNanos - lastFrameNs) / 1e6;
+            lastFrameNs = frameTimeNanos;
+            boolean moving = smoother.step(dt);
+            pointer.showAt(smoother.x(), smoother.y());
+            if (moving) scheduleFrame();
+            else lastFrameNs = 0;
+        }
+    };
+
+    private void scheduleFrame() {
+        if (frameScheduled) return;
+        frameScheduled = true;
+        Choreographer.getInstance().postFrameCallback(frame);
+    }
 
     private final PointerOverlay<View> pointer;
     private final GestureGate gestures = new GestureGate(1000);
@@ -164,9 +188,12 @@ final class RemoteInput implements HaInputCommands.Target {
 
     /** The field with input focus, or else an editable field with accessibility focus; null when none. */
     private AccessibilityNodeInfo focusedField() {
+        // Asks for the focused node directly: much cheaper than fetching the whole window tree first.
+        AccessibilityNodeInfo f = service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        if (f != null) return f;
         AccessibilityNodeInfo root = service.getRootInActiveWindow();
         if (root == null) return null;
-        AccessibilityNodeInfo f = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        f = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
         if (f != null) return f;
         f = root.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
         return f != null && f.isEditable() ? f : null;
@@ -187,7 +214,13 @@ final class RemoteInput implements HaInputCommands.Target {
         int[] p = PointerMath.move(x, y, dx, dy, m.widthPixels, m.heightPixels);
         x = p[0];
         y = p[1];
-        pointer.showAt(x, y);
+        smoother.setTarget(x, y);
+        if (!pointer.isShown()) {
+            smoother.jumpTo(x, y);
+            pointer.showAt(x, y);
+        } else {
+            scheduleFrame();
+        }
         main.removeCallbacks(hide);
         main.postDelayed(hide, HIDE_AFTER_MS);
     }
@@ -231,6 +264,9 @@ final class RemoteInput implements HaInputCommands.Target {
         main.removeCallbacks(hide);
         if (!show) {
             pointer.hide();
+            Choreographer.getInstance().removeFrameCallback(frame);
+            frameScheduled = false;
+            lastFrameNs = 0;
             return;
         }
         if (x < 0) {
@@ -238,7 +274,9 @@ final class RemoteInput implements HaInputCommands.Target {
             x = m.widthPixels / 2;
             y = m.heightPixels / 2;
         }
-        pointer.showAt(x, y);
+        if (!pointer.isShown()) smoother.jumpTo(x, y);
+        smoother.setTarget(x, y);
+        pointer.showAt(smoother.x(), smoother.y());
         main.postDelayed(hide, HIDE_AFTER_MS);
     }
 
